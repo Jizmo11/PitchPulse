@@ -29,7 +29,7 @@ function entries(p,c){
   if(i>=0){if(!c.snapshots?.[c.week])items[i]={...items[i],...t,scheduledDay:items[i].scheduledDay};}
   else items.push(t);
  }
- return items;
+ return items.map(t=>({...t,...(c.overrides?.[c.week]?.[t.id]||{})}));
 }
 function freezePast(p,c){
  c.snapshots ||= {};
@@ -48,10 +48,11 @@ function matching(p,c){
  for(const z of Object.values(settings()))for(const w of Object.values(z.assignments||{}))for(const v of Object.values(w))if(v.runId)reserved.add(v.runId);
  const available=runs(),used=new Set(reserved);
  for(const t of items.filter(t=>t.type==='Run'&&!disposition(c,t))){
+  if(completed(p,c,t))continue;
   const saved=assigned[t.id];
   if(saved?.runId){const r=available.find(x=>x.id===saved.runId);if(r){out[t.id]={...saved,date:r.date,km:r.km};used.add(r.id);}continue;}
   const day=add(start,days.indexOf(t.scheduledDay)),minimum=Number(t.km)||0;
-  const options=available.filter(x=>!used.has(x.id)&&x.km+1e-8>=minimum&&Math.abs(diff(x.date,day))<=1).sort((a,b)=>Math.abs(diff(a.date,day))-Math.abs(diff(b.date,day))||a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
+  const options=available.filter(x=>!used.has(x.id)&&x.km+1e-8>=minimum&&diff(x.date,day)===0).sort((a,b)=>Math.abs(diff(a.date,day))-Math.abs(diff(b.date,day))||a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
   if(options.length){const x=options[0];out[t.id]={runId:x.id,date:x.date,km:x.km,auto:true};used.add(x.id);}
  }
  return out;
@@ -143,7 +144,7 @@ document.addEventListener('pointerdown',e=>{
 },{passive:true});
 document.addEventListener('click',e=>{
  const btn=e.target.closest('#v8TrainingSchedule button[data-action]');if(!btn)return;
- const action=btn.dataset.action,p=db.trainingPlans.find(x=>x.id===btn.dataset.plan);if(action==='open'){if(Date.now()<suppressTapUntil)return;if(p&&(viewedWeeks.get(p.id)??config(p).week)!==config(p).week){alert('Return to current week to start a workout.');return;}if(Number(btn.dataset.index)<0)return;window.sxiPreviewWorkout?.(Number(btn.dataset.index));return;}if(!p)return;
+ const action=btn.dataset.action,p=db.trainingPlans.find(x=>x.id===btn.dataset.plan);if(action==='open'){if(Date.now()<suppressTapUntil)return;if(p&&(viewedWeeks.get(p.id)??config(p).week)!==config(p).week){alert('Return to current week to start a workout.');return;}if(p){const cfg=config(p);const t=entries(p,cfg).find(x=>String(x.id)===btn.dataset.dragTemplate);if(t&&cfg.overrides?.[cfg.week]?.[t.id]){alert('Use workout options to link an existing run for this corrected session.');return;}}if(Number(btn.dataset.index)<0)return;window.sxiPreviewWorkout?.(Number(btn.dataset.index));return;}if(!p)return;
  const c=config(p);
  if(action==='options'||action==='undo'){
  const week=viewedWeeks.get(p.id)??c.week,view={...c,week};
@@ -157,9 +158,24 @@ document.addEventListener('click',e=>{
  if(action==='undo'){apply('undo');return;}
  if(completed(p,view,t)||matching(p,view)[t.id])return;
  const dialog=document.createElement('dialog');dialog.className='sxi-options-dialog';
- dialog.innerHTML='<h3>'+esc(t.name)+'</h3><p>Week '+week+' only</p><button data-pick="move">Reschedule workout</button><button data-pick="recovery">Replace with recovery day</button><button data-pick="skip">Skip this week</button><button data-pick="cancel">Cancel</button>';
+ dialog.innerHTML='<h3>'+esc(t.name)+'</h3><p>Week '+week+' only</p><button data-pick="change">Change workout to Run</button>'+(t.type==='Run'?'<button data-pick="link">Link existing Strava activity</button>':'')+'<button data-pick="move">Reschedule workout</button><button data-pick="recovery">Replace with recovery day</button><button data-pick="skip">Skip this week</button><button data-pick="cancel">Cancel</button>';
  document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});
- dialog.addEventListener('click',ev=>{const pick=ev.target.closest('button')?.dataset.pick;if(!pick)return;if(pick==='move'){dialog.innerHTML='<h3>Choose a day</h3>'+days.map(d=>'<button data-pick="day" data-day="'+d+'">'+d+'</button>').join('')+'<button data-pick="cancel">Cancel</button>';return;}if(pick==='day')apply('move',ev.target.dataset.day);else if(pick!=='cancel')apply(pick);dialog.close();});dialog.showModal();return;
+ dialog.addEventListener('click',ev=>{const pick=ev.target.closest('button')?.dataset.pick;if(!pick)return;if(pick==='change'){
+ dialog.innerHTML='<h3>Change to Run · Week '+week+'</h3><label>Workout name <input id="sxi-run-name" value="Run"></label><label>Planned distance (km) <input id="sxi-run-km" type="number" min="0.1" step="0.1" value="'+esc(Number(t.km)||5)+'"></label><button data-pick="save-run">Save this week only</button><button data-pick="cancel">Cancel</button>';return;
+ }if(pick==='save-run'){
+ const km=Number(dialog.querySelector('#sxi-run-km').value),name=dialog.querySelector('#sxi-run-name').value.trim();
+ if(!name||!Number.isFinite(km)||km<=0)return;
+ c.overrides ||= {};c.overrides[week] ||= {};c.overrides[week][t.id]={type:'Run',name,km};
+ persist();safeRender();dialog.close();return;
+ }if(pick==='link'){
+ const date=add(weekStart(view),days.indexOf(t.scheduledDay));
+ const used=new Set();for(const plan of db.trainingPlans||[]){const cfg=config(plan);for(let w=1;w<=cfg.weeks;w++)for(const m of Object.values(matching(plan,{...cfg,week:w})))used.add(m.runId);for(const a of Object.values(cfg.assignments||{}))for(const m of Object.values(a))if(m.runId)used.add(m.runId);}
+ const candidates=runs().filter(x=>x.date===date&&!used.has(x.id)&&x.km>=Number(t.km||0));
+ dialog.innerHTML='<h3>Link existing run</h3>'+ (candidates.length?candidates.map(x=>'<button data-pick="link-run" data-run="'+esc(x.id)+'">'+esc(x.date)+' · '+km2(x.km)+' km</button>').join(''):'<p>No eligible unassigned runs on this date.</p>')+'<button data-pick="cancel">Cancel</button>';return;
+ }if(pick==='link-run'){
+ const x=runs().find(x=>x.id===ev.target.dataset.run);if(!x)return;
+ c.assignments[week] ||= {};c.assignments[week][t.id]={runId:x.id,date:x.date,km:x.km};persist();safeRender();dialog.close();return;
+ }if(pick==='move'){dialog.innerHTML='<h3>Choose a day</h3>'+days.map(d=>'<button data-pick="day" data-day="'+d+'">'+d+'</button>').join('')+'<button data-pick="cancel">Cancel</button>';return;}if(pick==='day')apply('move',ev.target.dataset.day);else if(pick!=='cancel')apply(pick);dialog.close();});dialog.showModal();return;
  }
  if(action==='duration'){const n=Number(prompt('Number of training weeks (1–52):',c.weeks));if(Number.isInteger(n)&&n>=1&&n<=52){c.weeks=n;c.week=Math.min(c.week,n);persist();}}
  if(action==='previous')viewedWeeks.set(p.id,Math.max(1,(viewedWeeks.get(p.id)??c.week)-1));
