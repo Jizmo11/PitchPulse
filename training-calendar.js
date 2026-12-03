@@ -29,7 +29,7 @@ function entries(p,c){
   if(i>=0){if(!c.snapshots?.[c.week])items[i]={...items[i],...t,scheduledDay:items[i].scheduledDay};}
   else items.push(t);
  }
- return items;
+ return items.map(t=>({...t,...(c.overrides?.[c.week]?.[t.id]||{})}));
 }
 function freezePast(p,c){
  c.snapshots ||= {};
@@ -51,7 +51,7 @@ function matching(p,c){
   const saved=assigned[t.id];
   if(saved?.runId){const r=available.find(x=>x.id===saved.runId);if(r){out[t.id]={...saved,date:r.date,km:r.km};used.add(r.id);}continue;}
   const day=add(start,days.indexOf(t.scheduledDay)),minimum=Number(t.km)||0;
-  const options=available.filter(x=>!used.has(x.id)&&x.km+1e-8>=minimum&&Math.abs(diff(x.date,day))<=1).sort((a,b)=>Math.abs(diff(a.date,day))-Math.abs(diff(b.date,day))||a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
+  const options=available.filter(x=>!used.has(x.id)&&x.km+1e-8>=minimum&&diff(x.date,day)===0).sort((a,b)=>Math.abs(diff(a.date,day))-Math.abs(diff(b.date,day))||a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
   if(options.length){const x=options[0];out[t.id]={runId:x.id,date:x.date,km:x.km,auto:true};used.add(x.id);}
  }
  return out;
@@ -72,7 +72,7 @@ function render(){
  const active=config(p);freezePast(p,active);advance(p,active);const selected=viewedWeeks.get(p.id);const c=selected===undefined?active:{...active,week:Math.max(1,Math.min(active.weeks,selected))};const q=progress(p,c),start=weekStart(c),extras=c.assignments[c.week]||{};
  return '<section class="sxi-week"><div class="sxi-week-head"><div><h3>'+esc(p.name)+'</h3><span class="sxi-muted">Week '+c.week+' of '+c.weeks+(c.week!==active.week?' · Viewing history':'')+' · '+esc(auDate(start))+' – '+esc(auDate(add(start,6)))+'</span></div></div><progress value="'+q.done+'" max="'+Math.max(q.required.length,1)+'"></progress><div class="sxi-muted">'+q.done+' / '+q.required.length+' scheduled sessions completed</div><div class="sxi-week-navigation"><button class="secondary smallbtn" data-action="previous" data-plan="'+esc(p.id)+'">‹ Previous week</button><button class="secondary smallbtn" data-action="next" data-plan="'+esc(p.id)+'">Next week ›</button>'+(c.week!==active.week?'<button class="secondary smallbtn" data-action="current" data-plan="'+esc(p.id)+'">Return to current week</button>':'')+'</div><div class="sxi-muted sxi-drag-help">Hold and drag to swap days</div><div class="sxi-days">'+days.map((day,di)=>{
  const ts=q.items.filter(t=>t.scheduledDay===day),extra=Object.values(extras).filter(a=>a.extraDay===day),dayDone=ts.length>0&&ts.every(t=>completed(p,c,t)||q.matched[t.id]);
- return '<div class="sxi-day '+(dayDone?'done':'')+(add(start,di)===localDate(new Date())?' sxi-today':'')+'" data-drop-day="'+day+'" data-plan="'+esc(p.id)+'"><small>'+day.toUpperCase()+' · '+esc(shortDate(add(start,di)))+'</small>'+(ts.length?ts.map(t=>{const done=completed(p,c,t)||q.matched[t.id];const exception=disposition(c,t);const idx=db.trainingTemplates.findIndex(x=>x.id===t.id);if(exception)return '<div class="sxi-muted">'+esc(t.name)+' · '+(exception==='skip'?'Skipped':'Recovery day')+'</div><button class="secondary smallbtn" data-action="undo" data-index="'+idx+'" data-template="'+esc(t.id)+'" data-plan="'+esc(p.id)+'">Undo</button>';return '<div class="sxi-workout-row"><button class="secondary smallbtn" data-action="open" data-index="'+idx+'" data-drag-template="'+esc(t.id)+'" data-plan="'+esc(p.id)+'">'+(done?'✓ ':'')+esc(t.name)+'</button>'+(!done?'<button class="secondary smallbtn sxi-more" aria-label="Workout options" data-action="options" data-template="'+esc(t.id)+'" data-index="'+idx+'" data-plan="'+esc(p.id)+'">⋯</button>':'')+'</div><div class="sxi-muted">'+esc(t.type)+(t.type==='Run'?' · ≥ '+esc(t.km||'0')+' km':'')+'</div>'+(q.matched[t.id]?'<div class="sxi-extra">Strava '+km2(q.matched[t.id].km)+' km'+(q.matched[t.id].auto?' · Auto':' · Assigned')+'</div>':'')}).join(''):'<div class="sxi-muted">Rest day</div>')+extra.map(a=>'<div class="sxi-extra">+ Recovery run · '+km2(a.km)+' km</div>').join('')+'</div>'
+ return '<div class="sxi-day '+(dayDone?'done':'')+(add(start,di)===localDate(new Date())?' sxi-today':'')+'" data-drop-day="'+day+'" data-plan="'+esc(p.id)+'"><small>'+day.toUpperCase()+' · '+esc(shortDate(add(start,di)))+'</small>'+(ts.length?ts.map(t=>{const done=completed(p,c,t)||q.matched[t.id];const exception=disposition(c,t);const idx=db.trainingTemplates.findIndex(x=>x.id===t.id);if(exception)return '<div class="sxi-muted">'+esc(t.name)+' · '+(exception==='skip'?'Skipped':'Recovery day')+'</div><button class="secondary smallbtn" data-action="undo" data-index="'+idx+'" data-template="'+esc(t.id)+'" data-plan="'+esc(p.id)+'">Undo</button>';return '<div class="sxi-workout-row"><button class="secondary smallbtn" data-action="open" data-index="'+idx+'" data-drag-template="'+esc(t.id)+'" data-plan="'+esc(p.id)+'">'+(done?'✓ ':'')+esc(t.name)+'</button>'+(!completed(p,c,t)?'<button class="secondary smallbtn sxi-more" aria-label="Workout options" data-action="options" data-template="'+esc(t.id)+'" data-index="'+idx+'" data-plan="'+esc(p.id)+'">⋯</button>':'')+'</div><div class="sxi-muted">'+esc(t.type)+(t.type==='Run'?' · ≥ '+esc(t.km||'0')+' km':'')+'</div>'+(q.matched[t.id]?'<div class="sxi-extra">Strava '+km2(q.matched[t.id].km)+' km'+(q.matched[t.id].auto?' · Auto':' · Assigned')+'</div>':'')}).join(''):'<div class="sxi-muted">Rest day</div>')+extra.map(a=>'<div class="sxi-extra">+ Recovery run · '+km2(a.km)+' km</div>').join('')+'</div>'
  }).join('')+'</div><details class="sxi-plan-menu"><summary>Plan options ···</summary><div class="sxi-actions"><button class="secondary smallbtn" data-action="duration" data-plan="'+esc(p.id)+'">Plan length</button><button class="secondary smallbtn" data-action="add" data-plan="'+esc(p.id)+'">+ Add workout</button><button class="secondary smallbtn" data-action="unmatched" data-plan="'+esc(p.id)+'">Unscheduled Strava runs</button><button class="secondary smallbtn" data-action="rename" data-plan="'+esc(p.id)+'">Rename</button><button class="secondary smallbtn" data-action="delete" data-plan="'+esc(p.id)+'">Delete plan</button></div></details></section>';
  }).join('')||'<p class="muted">Create a workout to begin a training plan.</p>';
 }
@@ -143,7 +143,7 @@ document.addEventListener('pointerdown',e=>{
 },{passive:true});
 document.addEventListener('click',e=>{
  const btn=e.target.closest('#v8TrainingSchedule button[data-action]');if(!btn)return;
- const action=btn.dataset.action,p=db.trainingPlans.find(x=>x.id===btn.dataset.plan);if(action==='open'){if(Date.now()<suppressTapUntil)return;if(p&&(viewedWeeks.get(p.id)??config(p).week)!==config(p).week){alert('Return to current week to start a workout.');return;}if(Number(btn.dataset.index)<0)return;window.sxiPreviewWorkout?.(Number(btn.dataset.index));return;}if(!p)return;
+ const action=btn.dataset.action,p=db.trainingPlans.find(x=>x.id===btn.dataset.plan);if(action==='open'){if(Date.now()<suppressTapUntil)return;if(p&&(viewedWeeks.get(p.id)??config(p).week)!==config(p).week){alert('Return to current week to start a workout.');return;}if(p){const cfg=config(p);const t=entries(p,cfg).find(x=>String(x.id)===btn.dataset.dragTemplate);if(t&&cfg.overrides?.[cfg.week]?.[t.id]){alert('Use workout options to link an existing run for this corrected session.');return;}}if(Number(btn.dataset.index)<0)return;window.sxiPreviewWorkout?.(Number(btn.dataset.index));return;}if(!p)return;
  const c=config(p);
  if(action==='options'||action==='undo'){
  const week=viewedWeeks.get(p.id)??c.week,view={...c,week};
@@ -155,11 +155,26 @@ document.addEventListener('click',e=>{
  else c.exceptions[week][t.id]=pick;
  persist();safeRender();};
  if(action==='undo'){apply('undo');return;}
- if(completed(p,view,t)||matching(p,view)[t.id])return;
+ if(completed(p,view,t))return;
  const dialog=document.createElement('dialog');dialog.className='sxi-options-dialog';
- dialog.innerHTML='<h3>'+esc(t.name)+'</h3><p>Week '+week+' only</p><button data-pick="move">Reschedule workout</button><button data-pick="recovery">Replace with recovery day</button><button data-pick="skip">Skip this week</button><button data-pick="cancel">Cancel</button>';
+ dialog.innerHTML='<h3>'+esc(t.name)+'</h3><p>Week '+week+' only</p><button data-pick="change">Change workout to Run</button>'+(t.type==='Run'?'<button data-pick="link">Link existing Strava activity</button>':'')+'<button data-pick="move">Reschedule workout</button><button data-pick="recovery">Replace with recovery day</button><button data-pick="skip">Skip this week</button><button data-pick="cancel">Cancel</button>';
  document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});
- dialog.addEventListener('click',ev=>{const pick=ev.target.closest('button')?.dataset.pick;if(!pick)return;if(pick==='move'){dialog.innerHTML='<h3>Choose a day</h3>'+days.map(d=>'<button data-pick="day" data-day="'+d+'">'+d+'</button>').join('')+'<button data-pick="cancel">Cancel</button>';return;}if(pick==='day')apply('move',ev.target.dataset.day);else if(pick!=='cancel')apply(pick);dialog.close();});dialog.showModal();return;
+ dialog.addEventListener('click',ev=>{const pick=ev.target.closest('button')?.dataset.pick;if(!pick)return;if(pick==='change'){
+ dialog.innerHTML='<h3>Change to Run · Week '+week+'</h3><label>Workout name <input id="sxi-run-name" value="Run"></label><label>Planned distance (km) <input id="sxi-run-km" type="number" min="0.1" step="0.1" value="'+esc(Number(t.km)||5)+'"></label><button data-pick="save-run">Save this week only</button><button data-pick="cancel">Cancel</button>';return;
+ }if(pick==='save-run'){
+ const km=Number(dialog.querySelector('#sxi-run-km').value),name=dialog.querySelector('#sxi-run-name').value.trim();
+ if(!name||!Number.isFinite(km)||km<=0)return;
+ c.overrides ||= {};c.overrides[week] ||= {};c.overrides[week][t.id]={type:'Run',name,km};
+ persist();safeRender();dialog.close();return;
+ }if(pick==='link'){
+ const date=add(weekStart(view),days.indexOf(t.scheduledDay));
+ const used=new Set();for(const plan of db.trainingPlans||[]){const cfg=config(plan);for(let w=1;w<=cfg.weeks;w++)for(const m of Object.values(matching(plan,{...cfg,week:w})))used.add(m.runId);for(const a of Object.values(cfg.assignments||{}))for(const m of Object.values(a))if(m.runId)used.add(m.runId);}
+ const own=matching(p,view)[t.id]?.runId;const candidates=runs().filter(x=>x.date===date&&(!used.has(x.id)||x.id===own)&&x.km>=Number(t.km||0));
+ dialog.innerHTML='<h3>Link existing run</h3>'+ (candidates.length?candidates.map(x=>'<button data-pick="link-run" data-run="'+esc(x.id)+'">'+esc(x.date)+' · '+km2(x.km)+' km</button>').join(''):'<p>No eligible unassigned runs on this date.</p>')+'<button data-pick="cancel">Cancel</button>';return;
+ }if(pick==='link-run'){
+ const x=runs().find(x=>x.id===ev.target.dataset.run);if(!x)return;
+ c.assignments[week] ||= {};c.assignments[week][t.id]={runId:x.id,date:x.date,km:x.km};persist();safeRender();dialog.close();return;
+ }if(pick==='move'){dialog.innerHTML='<h3>Choose a day</h3>'+days.map(d=>'<button data-pick="day" data-day="'+d+'">'+d+'</button>').join('')+'<button data-pick="cancel">Cancel</button>';return;}if(pick==='day')apply('move',ev.target.dataset.day);else if(pick!=='cancel')apply(pick);dialog.close();});dialog.showModal();return;
  }
  if(action==='duration'){const n=Number(prompt('Number of training weeks (1–52):',c.weeks));if(Number.isInteger(n)&&n>=1&&n<=52){c.weeks=n;c.week=Math.min(c.week,n);persist();}}
  if(action==='previous')viewedWeeks.set(p.id,Math.max(1,(viewedWeeks.get(p.id)??c.week)-1));
