@@ -36,11 +36,11 @@ function freezePast(p,c){
  const current=Math.min(c.weeks,Math.max(c.week,1+Math.floor(diff(localDate(new Date()),c.start)/7)));
  for(let w=1;w<current;w++)if(!c.snapshots[w]){
   const view={...c,week:w};
-  c.snapshots[w]=entries(p,view).map(t=>({...t,day:t.scheduledDay}));
+  c.snapshots[w]=entries(p,view).map(t=>({...t,day:t.scheduledDay}));persist();
  }
 }
 window.sxiFreezeTrainingHistory=()=>{for(const p of db.trainingPlans||[])freezePast(p,config(p));persist();};
-const completed=(p,c,t)=>{const key=add(weekStart(c),days.indexOf(t.scheduledDay));return (db.trainingCompleted||[]).some(h=>h.templateId===t.id&&h.planId===p.id&&String(h.week)===String(c.week))|| (db.trainingCompleted||[]).some(h=>!h.templateId&&h.name===t.name&&h.day===t.scheduledDay&&String(h.week)===String(c.week)&&h.date===key)};
+const completed=(p,c,t)=>{const key=add(weekStart(c),days.indexOf(t.scheduledDay));return (db.trainingCompleted||[]).some(h=>String(h.templateId)===String(t.id)&&h.planId===p.id&&String(h.week)===String(c.week))|| (db.trainingCompleted||[]).some(h=>!h.templateId&&h.name===t.name&&h.day===t.scheduledDay&&String(h.week)===String(c.week)&&(h.date===key||historicalRecords(p,c).includes(h)))};
 function matching(p,c){
  const items=entries(p,c),start=weekStart(c),assigned=c.assignments[c.week]||{},out={};
  // Never assign one Strava recording to two scheduled workouts, including other weeks.
