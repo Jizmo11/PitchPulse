@@ -1,13 +1,22 @@
 """Experimental storage; caller supplies a persistent database connection."""
 import json
 
+FIXTURE_FIELDS = ('fixture_id','home','away','date','kickoff','round','venue','score')
+
+def compact_fixture(item):
+    return {k: item[k] for k in FIXTURE_FIELDS if k in item}
+
+
 def initialise(db):
     db.execute("""CREATE TABLE IF NOT EXISTS dribl_fixtures (
         competition TEXT NOT NULL, season TEXT NOT NULL,
         fixture_id TEXT NOT NULL, payload TEXT NOT NULL,
         PRIMARY KEY (competition, season, fixture_id))""")
 
-def import_fixtures(db, competition, season, fixtures):
+def import_fixtures(db, competition, season, fixtures, *, active_season=None, automatic=False):
+    if automatic and (not active_season or season != active_season):
+        raise ValueError('Automatic imports must target the active season')
+    fixtures = [compact_fixture(item) for item in fixtures]
     if not competition or not season or not fixtures:
         raise ValueError("Competition, season and nonempty fixtures required")
     seen=set()
@@ -21,7 +30,7 @@ def import_fixtures(db, competition, season, fixtures):
         for item in fixtures:
             key=(competition,season,item["fixture_id"])
             row=db.execute("SELECT payload FROM dribl_fixtures WHERE competition=? AND season=? AND fixture_id=?",key).fetchone()
-            merged=json.loads(row[0]) if row else {}
+            merged=compact_fixture(json.loads(row[0])) if row else {}
             merged.update({k:v for k,v in item.items() if v is not None})
             payload=json.dumps(merged,sort_keys=True)
             if row and row[0]==payload:
