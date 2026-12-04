@@ -13,8 +13,14 @@ class AdapterTests(unittest.TestCase):
         return activity_preview(self.db,[dict(id=123,sport_type="Soccer",start_date="2027-04-10T05:15:00Z")],competition="c",season="s",team="A",year=2027,fixture_statuses=statuses or {},manual_ids=manual or set(),existing_links=links or {})[0]
     def test_team_scope_and_time(self):
         self.assertEqual(self.run_preview({"f":"completed","g":"completed"})["fixture_id"],"f")
-    def test_unknown_status(self):
-        self.assertEqual(self.run_preview()["status"],"review")
+    def test_missing_status_does_not_block_match(self):
+        self.assertEqual(self.run_preview()["status"],"match")
+    def test_explicit_unknown_status(self):
+        self.assertEqual(self.run_preview({"f":"unknown"})["status"],"review")
+    def test_scoreless_fixture_with_existing_link(self):
+        self.assertEqual(self.run_preview(links={456:"f"})["status"],"review")
+    def test_scoreless_fixture_with_manual_override(self):
+        self.assertEqual(self.run_preview(manual={123})["status"],"unchanged")
     def test_external_link(self):
         self.assertEqual(self.run_preview({"f":"completed"},{456:"f"})["status"],"review")
     def test_manual(self):

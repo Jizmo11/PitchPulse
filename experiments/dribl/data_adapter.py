@@ -28,13 +28,18 @@ def member_preview(db, rows, *, competition, season, team, year):
     return match_preview(rows,team_fixtures(db,competition,season,team),year=year)
 
 def activity_preview(db, raw_activities, *, competition, season, team, year, fixture_statuses, manual_ids, existing_links):
-    """Explicit caller-supplied status and override metadata; no inferred status."""
+    """Preview only: infer status for ordinary fixtures without explicit status."""
     fixtures=[]
     for f in team_fixtures(db,competition,season,team):
         item=canonical_fixture(f)
         stored=f.get("status")
         supplied=fixture_statuses.get(f["fixture_id"])
         item["status"]=stored if supplied is None or supplied==stored else (supplied if stored is None else "unknown")
+        if item["status"] is None:
+            score = item.get("score")
+            valid_score = (isinstance(score, (list, tuple)) and len(score) == 2
+                           and all(type(n) is int and n >= 0 for n in score))
+            item["status"] = "completed" if valid_score else "scheduled"
         fixtures.append(item)
     activities=[]
     seen=set()
