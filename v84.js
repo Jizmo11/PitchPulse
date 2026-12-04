@@ -96,6 +96,19 @@ function drawSoccerMatch(){
    const result=await adapter.runPreview(JSON.parse(input.value));
    output.textContent=JSON.stringify(result.proposals,null,2);
   }catch(e){output.textContent=e.message;}finally{button.disabled=false;}};
+  const exportButton=document.createElement('button');exportButton.type='button';exportButton.textContent='Export 2026 Strava validation data';panel.append(exportButton);
+  exportButton.onclick=async()=>{exportButton.disabled=true;output.textContent='Fetching 2026 football recordings…';try{
+   const response=await fetch('/api/dribl/strava-validation-export',{method:'POST',credentials:'same-origin',cache:'no-store'});
+   const data=await response.json();if(!response.ok||data.pagination_complete!==true)throw Error(data.error||'Incomplete export');
+   const classifications=JSON.parse(localStorage.getItem('sxi_football_classifications_v1')||'{}');
+   const exclusions=JSON.parse(localStorage.getItem('sxi_football_exclusions_v1')||'{}');
+   const ids=new Set(data.activities.map(a=>'strava:'+a.id));
+   data.classifications=Object.fromEntries(Object.entries(classifications).filter(([k,v])=>ids.has(k)&&['match','training'].includes(v)));
+   data.exclusions=Object.fromEntries(Object.entries(exclusions).filter(([k,v])=>ids.has(k)&&v===true));
+   const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+   const link=document.createElement('a');link.href=url;link.download='sxi-strava-validation-2026.json';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+   output.textContent=data.activities.length+' football recordings exported.';
+  }catch(e){output.textContent=e.message;}finally{exportButton.disabled=false;}};
   root.append(panel);
  }
  const fixtureSelector=root.querySelector('#sxiDriblFixture');

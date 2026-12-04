@@ -39,3 +39,29 @@ class PreviewEndpointTests(unittest.TestCase):
     def test_invalid(self, _):
         self.payload["year"] = 2026
         self.assertEqual(self.post().status_code, 400)
+
+class ExportTests(unittest.TestCase):
+    def post(self, origin=True):
+        return server.app.test_client().post('/api/dribl/strava-validation-export',
+            base_url='https://localhost', headers={'Origin':'https://localhost'} if origin else {})
+    def test_origin(self):
+        self.assertEqual(self.post(False).status_code, 403)
+    @patch.object(server, 'token_cookie', return_value=None)
+    def test_auth(self, _):
+        self.assertEqual(self.post().status_code, 401)
+    @patch.object(server, 'token_cookie', return_value={'access_token':'test'})
+    @patch.object(server, 'refresh_token', side_effect=lambda obj: obj)
+    @patch.object(server, 'requests')
+    def test_export(self, req, refresh, token):
+        req.get.return_value.json.side_effect = [
+            [dict(id=i, sport_type='Run') for i in range(100)],
+            [dict(id=123,sport_type='Soccer',start_date='2026-04-10T05:15:00Z',map={'private':'secret'}),
+             dict(id=456,sport_type='Soccer',start_date='2025-12-31T13:00:00Z'),
+             dict(id=789,sport_type='Run')]]
+        req.get.return_value.status_code=200
+        result=self.post()
+        self.assertEqual(result.status_code,200)
+        self.assertEqual(req.get.call_count,2)
+        self.assertTrue(result.json['pagination_complete'])
+        self.assertEqual(result.json['activities'],[dict(id=123,sport_type='Soccer',start_date='2026-04-10T05:15:00Z')])
+        self.assertEqual(result.headers['Cache-Control'],'no-store')
