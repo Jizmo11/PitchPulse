@@ -30,3 +30,16 @@ test('normalisation creates independent records and does not modify sample',()=>
  result.playerEvents[0].type='changed';
  assert.equal(JSON.stringify(adapter.sample),before);
 });
+
+test('preview payload preserves manual classifications, exclusions and existing links',()=>{
+ const snapshot={competition:'c',season:'s',team:'A',year:2027,fixtures:[]};
+ const acts=[{id:123,sport_type:'Soccer',start_date:'2027-04-10T05:15:00Z'}];
+ const before=JSON.stringify([snapshot,acts]);
+ const p=adapter.previewPayload(snapshot,acts,{'strava:123':'training'},{'strava:456':true},{'dribl:f':'strava:789'});
+ assert.deepEqual(p.manual_ids,[123,456]);assert.deepEqual(p.existing_links,{'789':'f'});
+ assert.equal(JSON.stringify([snapshot,acts]),before);
+});
+test('preview refuses missing snapshots and conflicting links',()=>{
+ assert.throws(()=>adapter.previewPayload({fixtures:[]},null,{}, {}, {}));
+ assert.throws(()=>adapter.previewPayload({fixtures:[]},[],{}, {}, {'dribl:f':'strava:123','dribl:g':'strava:123'}));
+});
