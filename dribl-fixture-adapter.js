@@ -39,7 +39,40 @@ function suggestions(fixture,activities){
  status:'requires-user-confirmation'
  }));
 }
-const api=Object.freeze({sample,mercedes,fixtures:Object.freeze([sample,mercedes]),normalise,suggestions});
+
+// Session-only snapshot: retain only fields needed for matching.
+let latestActivities=null;
+function captureActivities(rows){
+ if(!Array.isArray(rows))throw Error('Invalid Strava snapshot');
+ latestActivities=rows.filter(a=>a&&a.sport_type==='Soccer').map(a=>({id:a.id,sport_type:a.sport_type,start_date:a.start_date}));
+}
+function previewPayload(snapshot,activities, classifications, exclusions, savedLinks){
+ if(!snapshot||!Array.isArray(snapshot.fixtures)||!Array.isArray(activities))throw Error('Fixture snapshot and Strava sync required');
+ const manual=new Set(), links={};
+ for(const [key,value] of Object.entries(classifications||{})){
+  if(/^strava:[1-9][0-9]*$/.test(key)&&['match','training'].includes(value))manual.add(Number(key.slice(7)));
+ }
+ for(const [key,value] of Object.entries(exclusions||{})){
+  if(/^strava:[1-9][0-9]*$/.test(key)&&value===true)manual.add(Number(key.slice(7)));
+ }
+ for(const [fixture,activity] of Object.entries(savedLinks||{})){
+  if(typeof activity!=='string'||!/^strava:[1-9][0-9]*$/.test(activity))continue;
+  const id=activity.slice(7);
+  if(Object.hasOwn(links,id))throw Error('Conflicting saved links');
+  links[id]=fixture.replace(/^dribl:/,'');
+ }
+ return {competition:snapshot.competition,season:snapshot.season,team:snapshot.team,year:snapshot.year,
+  fixtures:snapshot.fixtures,activities,manual_ids:[...manual],existing_links:links};
+}
+async function runPreview(snapshot){
+ const read=key=>JSON.parse(root.localStorage.getItem(key)||'{}');
+ const payload=previewPayload(snapshot,latestActivities,read('sxi_football_classifications_v1'),read('sxi_football_exclusions_v1'),read('pitchpulse_v84').links);
+ const response=await root.fetch('/api/dribl/matching-preview',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+ const result=await response.json();
+ if(!response.ok||result.read_only!==true||!Array.isArray(result.proposals))throw Error(result.error||'Preview unavailable');
+ return result;
+}
+const api=Object.freeze({captureActivities,previewPayload,runPreview,sample,mercedes,fixtures:Object.freeze([sample,mercedes]),normalise,suggestions});
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 else root.SXIDriblFixtureAdapter=api;
 })(typeof window!=='undefined'?window:globalThis);

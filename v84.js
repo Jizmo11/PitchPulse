@@ -84,6 +84,20 @@ function drawSoccerMatch(){
  const candidates=sample?adapter.suggestions(sample,matches):[];
  const samplePreview=sample?'<details style="margin:12px 0" open><summary style="cursor:pointer;font-weight:700;padding:10px 0">2024 Dribl match · linking test</summary><label>Verified fixture<select id="sxiDriblFixture">'+fixtureSamples.map(f=>'<option value="'+esc(f.id)+'" '+(f.id===sample.id?'selected':'')+'>'+esc(f.date+' · '+f.home+' vs '+f.away)+'</option>').join('')+'</select></label><p class="muted">Manually verified sample, not a live Dribl sync. '+esc(sample.date)+' · '+esc(sample.home)+' '+esc(sample.homeScore)+'–'+esc(sample.awayScore)+' '+esc(sample.away)+'. '+esc(sample.venue)+'.</p><p class="muted">Jayden Miller: '+esc(sample.playerEvents.map(e=>e.type+' '+e.minute+'′').join(', '))+'. Assists remain manual; other events may be incomplete.</p><p class="muted">'+(linkedSample?'Linked fixture saved.':'No saved link yet.')+' Matching Strava activities on this date: '+candidates.length+'.</p><label>Choose Strava recording<select id="sxiDriblCandidate"><option value="">Select recording to confirm</option>'+candidates.map(c=>'<option value="'+esc(c.activityId)+'" '+(linkedSample&&state.links[linkedSample.id]===c.activityId?'selected':'')+'>'+esc(c.activityName)+' ('+esc(c.activityId)+')</option>').join('')+'</select></label><button type="button" class="secondary" id="sxiDriblConfirm">Confirm match link</button><div id="sxiDriblStatus" class="muted" aria-live="polite"></div></details>':'';
  root.innerHTML='<h3>Selected match · Dribl &amp; statistics</h3>'+samplePreview+'<details style="margin:12px 0"><summary style="cursor:pointer;font-weight:700;padding:10px 0">Discover Dribl fixtures · read only</summary><p class="muted">Mt Barker United · 2026 Winter · Division 2A. Read-only fixture check; no goals, cards or match records are changed.</p><button type="button" class="secondary" id="v84DriblTest">Find fixtures</button><div id="v84DriblResult" class="muted" aria-live="polite"></div></details><label>Soccer match<select id="v84SoccerSelect"><option value="">Select a match</option>'+opts+'</select></label>'+stats+edit+'<details><summary style="cursor:pointer;font-weight:700;padding:12px 0">Manage saved fixtures ('+state.fixtures.length+')</summary><p class="muted">Existing fixtures and statistics are preserved. Remove only unwanted manual fixtures; original Strava activities are never deleted.</p>'+archive+'</details>';
+
+ if(new URLSearchParams(location.search).get('sxidriblpreview')==='1'&&adapter?.runPreview){
+  const panel=document.createElement('details');
+  const summary=document.createElement('summary');summary.textContent='Temporary fixture matching diagnostic';panel.append(summary);
+  const label=document.createElement('label');label.textContent='Canonical fixture snapshot (JSON)';
+  const input=document.createElement('textarea');input.rows=4;label.append(input);panel.append(label);
+  const button=document.createElement('button');button.type='button';button.textContent='Preview matches';panel.append(button);
+  const output=document.createElement('pre');output.style.whiteSpace='pre-wrap';output.setAttribute('aria-live','polite');panel.append(output);
+  button.onclick=async()=>{button.disabled=true;output.textContent='Checking…';try{
+   const result=await adapter.runPreview(JSON.parse(input.value));
+   output.textContent=JSON.stringify(result.proposals,null,2);
+  }catch(e){output.textContent=e.message;}finally{button.disabled=false;}};
+  root.append(panel);
+ }
  const fixtureSelector=root.querySelector('#sxiDriblFixture');
  if(fixtureSelector)fixtureSelector.onchange=e=>{state.driblPreviewId=e.target.value;save();};
  const confirmSample=root.querySelector('#sxiDriblConfirm');
