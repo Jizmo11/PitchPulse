@@ -441,5 +441,57 @@ def dribl_fixtures():
         return fail('Live Dribl fixture request failed. Please retry later.', 502)
 
 
+
+@app.post('/api/dribl/matching-preview')
+def dribl_matching_preview():
+    """Compare caller-provided canonical snapshots; never persist or classify."""
+    if request.headers.get('Origin') != request.host_url.rstrip('/'):
+        return fail('Invalid request origin', 403)
+    if not token_cookie():
+        return fail('Connect Strava first.', 401)
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return fail('JSON object required')
+    try:
+        import sys
+        import sqlite3
+        from contextlib import closing
+        module_path = str(ROOT / 'experiments' / 'dribl')
+        if module_path not in sys.path:
+            sys.path.insert(0, module_path)
+        from storage import initialise, import_fixtures
+        from data_adapter import activity_preview
+        fixtures = payload['fixtures']
+        records = payload['activities']
+        manual = payload['manual_ids']
+        links = payload['existing_links']
+        if not all(isinstance(x, list) for x in (fixtures, records, manual)) or not isinstance(links, dict):
+            raise ValueError('Invalid snapshot')
+        if len(fixtures) > 500 or len(records) > 500 or len(manual) > 500 or len(links) > 500:
+            raise ValueError('Snapshot too large')
+        if not all(isinstance(x, dict) for x in fixtures + records):
+            raise ValueError('Invalid rows')
+        if not all(type(x) is int and x > 0 for x in manual):
+            raise ValueError('Invalid manual IDs')
+        if not all(k.isascii() and k.isdigit() and int(k) > 0 and str(int(k)) == k and isinstance(v, str) and v for k,v in links.items()):
+            raise ValueError('Invalid links')
+        competition, season, team = (payload[k] for k in ('competition','season','team'))
+        if not all(isinstance(x, str) and x.strip() for x in (competition, season, team)):
+            raise ValueError('Explicit scope required')
+        with closing(sqlite3.connect(':memory:')) as db:
+            initialise(db)
+            if fixtures:
+                import_fixtures(db, competition, season, fixtures)
+            proposals = activity_preview(db, records, competition=competition,
+                season=season, team=team, year=payload['year'], fixture_statuses={},
+                manual_ids=set(manual), existing_links={int(k):v for k,v in links.items()})
+        response = jsonify(read_only=True, source='caller-snapshot', coverage_complete=False,
+                           proposals=proposals)
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+    except (KeyError, ValueError, TypeError, AttributeError, OverflowError):
+        return fail('Invalid matching snapshot or season', 400)
+
+
 if __name__ == '__main__':
     app.run(host='127.0.0.1', port=10000)
