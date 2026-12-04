@@ -6,10 +6,13 @@ from storage import initialise as init_fixtures
 from personal import initialise as init_personal
 from active_season import initialise as init_active
 
+from retained_sources import initialise as init_retained
+
 TABLES = (
     ("dribl_fixtures", "competition,season,fixture_id,payload", 4),
     ("dribl_personal", "player,competition,season,fixture,source,payload", 6),
     ("dribl_active_season", "competition,season", 2),
+    ("dribl_retained_sources", "competition,season,kind,digest,payload", 5),
 )
 
 def snapshot(db, competition):
@@ -25,7 +28,7 @@ def snapshot(db, competition):
             rows[table] = [list(row) for row in db.execute(
                 f"SELECT {columns} FROM {table} WHERE competition=? ORDER BY {columns}",
                 (competition,))]
-        return json.dumps(dict(version=1, competition=competition, rows=rows),
+        return json.dumps(dict(version=2, competition=competition, rows=rows),
                           sort_keys=True, allow_nan=False)
     finally:
         if owned:
@@ -41,6 +44,7 @@ def verify_competition(db, archive, competition):
         init_fixtures(target)
         init_personal(target)
         init_active(target)
+        init_retained(target)
         with target:
             for table, columns, count in TABLES:
                 placeholders = ",".join("?" for _ in range(count))
