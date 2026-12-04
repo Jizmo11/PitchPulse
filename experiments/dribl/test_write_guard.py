@@ -1,3 +1,4 @@
+from retained_sources import initialise as init_retained, retain
 import os
 import sqlite3
 import tempfile
@@ -20,6 +21,7 @@ class WriteGuardTests(unittest.TestCase):
         init_fixtures(self.db)
         init_personal(self.db)
         init_active(self.db)
+        init_retained(self.db)
         self.fixture = dict(fixture_id="f",home="A",away="B",date="2026-04-01")
     def test_competing_import_blocked(self):
         with write_reservation(self.db):
