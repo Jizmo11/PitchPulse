@@ -278,6 +278,53 @@ def activities():
     return set_cookie(response, obj)
 
 
+
+@app.post('/api/dribl/strava-validation-export')
+def strava_validation_export():
+    """Explicit, read-only 2026 season export; no GPS or credentials in JSON."""
+    if request.headers.get('Origin') != request.host_url.rstrip('/'):
+        return fail('Same-origin request required.', 403)
+    obj = token_cookie()
+    if not obj:
+        return fail('Connect Strava first.', 401)
+    obj = refresh_token(obj)
+    if not obj:
+        return fail('Reconnect Strava.', 401)
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    tz = ZoneInfo('Australia/Adelaide')
+    after = int(datetime(2026, 1, 1, tzinfo=tz).timestamp())
+    before = int(datetime(2027, 1, 1, tzinfo=tz).timestamp())
+    rows = {}
+    try:
+        for page in range(1, 21):
+            r = requests.get(f'{STRAVA_API}/athlete/activities',
+                headers={'Authorization': 'Bearer ' + obj['access_token']},
+                params={'after': after-1, 'before': before, 'page': page, 'per_page': 100}, timeout=20)
+            if r.status_code == 429:
+                return fail('Strava rate limit reached. Retry later.', 429)
+            r.raise_for_status()
+            batch = r.json()
+            if not isinstance(batch, list):
+                return fail('Unexpected Strava response.', 502)
+            for a in batch:
+                if a.get('sport_type') != 'Soccer':
+                    continue
+                stamp = datetime.fromisoformat(a['start_date'].replace('Z', '+00:00'))
+                if stamp.tzinfo is None:
+                    raise ValueError('Missing timezone')
+                if stamp.astimezone(tz).year == 2026:
+                    aid = int(a['id'])
+                    rows[aid] = dict(id=aid, sport_type='Soccer', start_date=a['start_date'])
+            if len(batch) < 100:
+                response = jsonify(year=2026, timezone='Australia/Adelaide', pagination_complete=True,
+                                   activities=list(rows.values()))
+                return set_cookie(response, obj)
+        return fail('Export exceeds pagination limit; no partial export created.', 422)
+    except (requests.RequestException, ValueError, TypeError, KeyError, AttributeError):
+        return fail('Unable to complete Strava export.', 502)
+
+
 @app.get('/api/activities/<int:activity_id>/streams')
 def activity_streams(activity_id):
     """Private, same-origin GPS stream proxy; never persist coordinates on server."""
