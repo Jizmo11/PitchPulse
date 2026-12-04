@@ -1,7 +1,8 @@
 """Experimental storage; caller supplies a persistent database connection."""
 import json
 
-FIXTURE_FIELDS = ('fixture_id','home','away','date','kickoff','round','venue','score')
+FIXTURE_FIELDS = ('fixture_id','home','away','date','kickoff','round','venue','score','status')
+VALID_STATUSES = frozenset(('scheduled','completed','in_progress','postponed','cancelled','rescheduled','unknown'))
 
 def compact_fixture(item):
     return {k: item[k] for k in FIXTURE_FIELDS if k in item}
@@ -24,6 +25,8 @@ def import_fixtures(db, competition, season, fixtures, *, active_season=None, au
         key=item.get("fixture_id")
         if not key or key in seen or not all(item.get(k) for k in ("home","away","date")):
             raise ValueError("Invalid or duplicate fixture")
+        if item.get('status') is not None and item['status'] not in VALID_STATUSES:
+            raise ValueError('Invalid fixture status')
         seen.add(key)
     counts=dict(inserted=0,updated=0,unchanged=0)
     with db:
@@ -31,6 +34,11 @@ def import_fixtures(db, competition, season, fixtures, *, active_season=None, au
             key=(competition,season,item["fixture_id"])
             row=db.execute("SELECT payload FROM dribl_fixtures WHERE competition=? AND season=? AND fixture_id=?",key).fetchone()
             merged=compact_fixture(json.loads(row[0])) if row else {}
+            changed_date = bool(merged) and merged.get('date') != item['date']
+            if changed_date or item.get('status') in ('postponed','cancelled','rescheduled'):
+                merged.pop('kickoff',None)
+                merged.pop('score',None)
+                merged['status']='unknown'
             merged.update({k:v for k,v in item.items() if v is not None})
             payload=json.dumps(merged,sort_keys=True)
             if row and row[0]==payload:

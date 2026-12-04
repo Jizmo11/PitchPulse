@@ -32,7 +32,9 @@ def activity_preview(db, raw_activities, *, competition, season, team, year, fix
     fixtures=[]
     for f in team_fixtures(db,competition,season,team):
         item=canonical_fixture(f)
-        item["status"]=fixture_statuses.get(f["fixture_id"])
+        stored=f.get("status")
+        supplied=fixture_statuses.get(f["fixture_id"])
+        item["status"]=stored if supplied is None or supplied==stored else (supplied if stored is None else "unknown")
         fixtures.append(item)
     activities=[]
     seen=set()
