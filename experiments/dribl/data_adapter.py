@@ -48,7 +48,7 @@ def activity_preview(db, raw_activities, *, competition, season, team, year, fix
         if type(aid) is not int or aid<=0 or aid in seen:
             raise ValueError("Invalid or duplicate Strava activity ID")
         seen.add(aid)
-        activities.append(dict(activity_id=aid,sport_type=a.get("sport_type"),start_date=a.get("start_date"),manual=aid in manual_ids,existing_fixture=existing_links.get(aid)))
+        activities.append(dict(activity_id=aid,sport_type=a.get("sport_type"),start_date=a.get("start_date"),name=a.get("name"),manual=aid in manual_ids,existing_fixture=existing_links.get(aid)))
     # Reserve links even when their activities are not in this sync batch.
     for aid,fid in existing_links.items():
         if aid not in seen and fid:
