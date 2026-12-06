@@ -1,8 +1,8 @@
 /* PitchPulse local backup/restore. No server upload and no Strava credentials. */
 (()=>{
 'use strict';
-const KEYS=['pitchpulse_v1','pitchpulse_v84','pitchpulse_home_plan','pitchpulse_last_sync','sxi_football_classifications_v1','sxi_football_exclusions_v1'];
-const DATA=['pitchpulse_v1','pitchpulse_v84','pitchpulse_home_plan','sxi_football_classifications_v1','sxi_football_exclusions_v1'];
+const KEYS=['pitchpulse_v1','pitchpulse_v84','pitchpulse_home_plan','pitchpulse_last_sync','sxi_football_classifications_v1','sxi_football_exclusions_v1','sxi_football_competitions_v1'];
+const DATA=['pitchpulse_v1','pitchpulse_v84','pitchpulse_home_plan','sxi_football_classifications_v1','sxi_football_exclusions_v1','sxi_football_competitions_v1'];
 const version=1;
 const byId=id=>document.getElementById(id);
 const message=(s,bad=false)=>{const el=byId('ppBackupStatus');if(el){el.textContent=s;el.style.color=bad?'#f5a35b':''}};
@@ -37,6 +37,11 @@ async function restore(file){
  if(!payload||payload.format!=='pitchpulse-local-backup'||payload.version!==1||!payload.data||typeof payload.data!=='object'||Array.isArray(payload.data))throw Error('This is not a recognised PitchPulse backup.');
  const keys=Object.keys(payload.data);
  if(!keys.includes('pitchpulse_v1')||keys.some(k=>!KEYS.includes(k)))throw Error('The backup has missing or unexpected data keys.');
+ const competitions=payload.data.sxi_football_competitions_v1;
+ if(competitions!==undefined){
+  const classes=payload.data.sxi_football_classifications_v1||{};
+  if(!competitions||typeof competitions!=='object'||Array.isArray(competitions)||Object.entries(competitions).some(([k,v])=>!/^strava:[1-9][0-9]*$/.test(k)||!['league','cup','preseason_friendly'].includes(v)||classes[k]!=='match'))throw Error('Invalid football competition metadata.');
+ }
  for(const k of keys){const v=payload.data[k];if(DATA.includes(k))validate(k,v);if(k==='pitchpulse_last_sync'&&typeof v!=='string'&&typeof v!=='number')throw Error('Invalid sync timestamp.')}
  const count=payload.data.pitchpulse_v1;
  const summary=['runs','matches','injuries','workouts'].map(k=>(Array.isArray(count[k])?count[k].length:0)+' '+k).join(', ');
