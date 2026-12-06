@@ -28,7 +28,8 @@ function mount(container, options){
   if(classification==="match"){
    group("Competition",[["league","League"],["cup","Cup"],["preseason_friendly","Friendly"]],competition,v=>{competition=v;fixture=null;});
    const eligible=choices.filter(c=>c.competition===competition);
-   if(competition&&competition!=="preseason_friendly"&&eligible.length){
+   if(eligible.length===1&&competition!=="preseason_friendly")fixture=eligible[0].fixture_id;
+   if(competition&&competition!=="preseason_friendly"&&eligible.length>1){
     group("Fixture",[["","No fixture"],...eligible.map(c=>[c.fixture_id,c.label||c.fixture_id])],fixture||"",v=>{fixture=v||null;});
    }
   }
@@ -36,7 +37,7 @@ function mount(container, options){
   const confirm=doc.createElement("button");confirm.type="button";confirm.textContent=busy?"Saving…":"Confirm classification";
   confirm.disabled=busy||(classification==="match"&&!competition);
   confirm.onclick=async()=>{
-   if(busy)return;
+   if(confirm.disabled||busy)return;
    busy=true;render();
    try{
     await options.onConfirm({action:classification,competition:classification==="match"?competition:null,fixture_id:classification==="match"?fixture:null});
