@@ -315,7 +315,8 @@ def strava_validation_export():
                     raise ValueError('Missing timezone')
                 if stamp.astimezone(tz).year == 2026:
                     aid = int(a['id'])
-                    rows[aid] = dict(id=aid, sport_type='Soccer', start_date=a['start_date'])
+                    rows[aid] = dict(id=aid, sport_type='Soccer', start_date=a['start_date'],
+                                     name=a['name'] if isinstance(a.get('name'), str) else None)
             if len(batch) < 100:
                 response = jsonify(year=2026, timezone='Australia/Adelaide', pagination_complete=True,
                                    activities=list(rows.values()))

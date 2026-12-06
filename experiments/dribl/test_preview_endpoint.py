@@ -55,7 +55,7 @@ class ExportTests(unittest.TestCase):
     def test_export(self, req, refresh, token):
         req.get.return_value.json.side_effect = [
             [dict(id=i, sport_type='Run') for i in range(100)],
-            [dict(id=123,sport_type='Soccer',start_date='2026-04-10T05:15:00Z',map={'private':'secret'}),
+            [dict(id=123,sport_type='Soccer',start_date='2026-04-10T05:15:00Z',name='Cup match',map={'private':'secret'}),
              dict(id=456,sport_type='Soccer',start_date='2025-12-31T13:00:00Z'),
              dict(id=789,sport_type='Run')]]
         req.get.return_value.status_code=200
@@ -63,5 +63,5 @@ class ExportTests(unittest.TestCase):
         self.assertEqual(result.status_code,200)
         self.assertEqual(req.get.call_count,2)
         self.assertTrue(result.json['pagination_complete'])
-        self.assertEqual(result.json['activities'],[dict(id=123,sport_type='Soccer',start_date='2026-04-10T05:15:00Z')])
+        self.assertEqual(result.json['activities'],[dict(id=123,sport_type='Soccer',start_date='2026-04-10T05:15:00Z',name='Cup match')])
         self.assertEqual(result.headers['Cache-Control'],'no-store')
