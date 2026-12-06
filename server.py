@@ -117,6 +117,14 @@ def v84_script():
     return send_from_directory(ROOT, 'v84.js', mimetype='application/javascript')
 
 
+@app.get('/dribl-review-control.js')
+def dribl_review_control_js():
+    return send_from_directory(ROOT, 'dribl-review-control.js', mimetype='application/javascript')
+
+@app.get('/dribl-local-review.js')
+def dribl_local_review_js():
+    return send_from_directory(ROOT, 'dribl-local-review.js', mimetype='application/javascript')
+
 @app.get('/dribl-fixture-adapter.js')
 def dribl_fixture_adapter_script():
     return send_from_directory(ROOT, 'dribl-fixture-adapter.js', mimetype='application/javascript')
