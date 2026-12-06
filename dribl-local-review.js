@@ -6,12 +6,16 @@ function read(storage,key){const v=JSON.parse(storage.getItem(key)||"{}");if(!v|
 function save(storage,activity,decision){
  const id=String(activity.stravaId||"");
  if(!/^[1-9][0-9]*$/.test(id)||!/^\d{4}-\d{2}-\d{2}$/.test(activity.date)||Number(activity.date.slice(0,4))<2027)throw Error("Historical or invalid activity");
+ const parsed=new Date(activity.date+"T00:00:00Z");
+ if(!Number.isFinite(parsed.getTime())||parsed.toISOString().slice(0,10)!==activity.date)throw Error("Invalid activity date");
+ if(activity.sport_type!==undefined&&activity.sport_type!=="Soccer")throw Error("Not a football activity");
  const key="strava:"+id;
  if(read(storage,"sxi_football_exclusions_v1")[key])throw Error("Excluded activity");
  const links=read(storage,"pitchpulse_v84").links||{};
  if(Object.values(links).includes(key))throw Error("Existing fixture link requires separate review");
  const classes=read(storage,CLASS),meta=read(storage,META);
  const {action,competition,fixture_id}=decision;
+ if(action!=="match"&&competition!=null)throw Error("Unexpected competition");
  if(fixture_id!=null)throw Error("Fixture association not enabled");
  if(action==="automatic"){delete classes[key];delete meta[key];}
  else if(action==="training"){classes[key]="training";delete meta[key];}
