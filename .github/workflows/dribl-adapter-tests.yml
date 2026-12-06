@@ -4,6 +4,8 @@ on:
     paths:
       - 'dribl-fixture-adapter.js'
       - 'dribl-review-control.js'
+      - 'dribl-local-review.js'
+      - 'tests/dribl-local-review.test.cjs'
       - 'tests/dribl-review-control.test.cjs'
       - 'tests/dribl-fixture-adapter.test.cjs'
       - '.github/workflows/dribl-adapter-tests.yml'
@@ -19,4 +21,4 @@ jobs:
       - name: Check adapter syntax
         run: node --check dribl-fixture-adapter.js
       - name: Run adapter tests
-        run: node --test tests/dribl-fixture-adapter.test.cjs tests/dribl-review-control.test.cjs
+        run: node --test tests/dribl-fixture-adapter.test.cjs tests/dribl-review-control.test.cjs tests/dribl-local-review.test.cjs
