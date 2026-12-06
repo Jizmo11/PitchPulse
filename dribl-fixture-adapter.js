@@ -44,7 +44,7 @@ function suggestions(fixture,activities){
 let latestActivities=null;
 function captureActivities(rows){
  if(!Array.isArray(rows))throw Error('Invalid Strava snapshot');
- latestActivities=rows.filter(a=>a&&a.sport_type==='Soccer').map(a=>({id:a.id,sport_type:a.sport_type,start_date:a.start_date}));
+ latestActivities=rows.filter(a=>a&&a.sport_type==='Soccer').map(a=>({id:a.id,sport_type:a.sport_type,start_date:a.start_date,name:typeof a.name==='string'?a.name:null}));
 }
 function previewPayload(snapshot,activities, classifications, exclusions, savedLinks){
  if(!snapshot||!Array.isArray(snapshot.fixtures)||!Array.isArray(activities))throw Error('Fixture snapshot and Strava sync required');

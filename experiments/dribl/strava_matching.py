@@ -1,5 +1,6 @@
 """Read-only matching for canonical team-scoped fixtures and Strava activities."""
 from datetime import datetime, timezone
+import re
 from zoneinfo import ZoneInfo
 
 LOCAL = ZoneInfo("Australia/Adelaide")
@@ -9,6 +10,21 @@ def instant(value):
     if dt.tzinfo is None or dt.utcoffset() is None:
         raise ValueError("Offset-aware timestamp required")
     return dt
+
+def title_hint(name, local):
+    """Suggestions only; never create an official fixture link."""
+    name = name if isinstance(name, str) else ""
+    match = bool(re.search(r"\b(cup|friendly|trial|round|match|vs)\b|\b\d+\s*[-–]\s*\d+\b", name, re.I))
+    training = bool(re.search(r"\btraining\b", name, re.I))
+    if match and training:
+        return "review", "conflicting_title"
+    if match:
+        return "possible_match", "match_title"
+    if training:
+        return "possible_training", "training_title"
+    if local.weekday() == 5:
+        return "possible_match", "saturday"
+    return "possible_training", "unmatched_day"
 
 def preview(activities, fixtures, *, year, coverage_complete=False):
     """Fixtures must already be scoped to the selected team and season.
@@ -36,7 +52,9 @@ def preview(activities, fixtures, *, year, coverage_complete=False):
         day=local.date().isoformat()
         same=[f for f in fixtures if f.get("date")==day and f.get("status") not in ("cancelled","postponed")]
         if not same:
-            out["status"]="training" if coverage_complete else "review"
+            hint, reason = title_hint(a.get("name"), local)
+            out.update(suggestion=hint, suggestion_reason=reason)
+            out["status"]="training" if coverage_complete and hint=="possible_training" else "review"
             continue
         uncertain=False
         for f in same:
