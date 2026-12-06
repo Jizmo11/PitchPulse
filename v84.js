@@ -111,17 +111,6 @@ function drawSoccerMatch(){
   }catch(e){output.textContent=e.message;}finally{exportButton.disabled=false;}};
   root.append(panel);
  }
- if(new URLSearchParams(location.search).get('sxireviewtest')==='1'&&window.SXIReviewControl&&window.SXILocalReview){
-  const host=document.createElement('div');host.className='item';
-  const title=document.createElement('p');title.textContent='2027 review layout test · simulated recording';host.append(title);
-  const status=document.createElement('p');status.className='muted';status.setAttribute('role','status');
-  const values=new Map(), storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
-  window.SXIReviewControl.mount(host,{needsReview:true,classification:'match',competition:'preseason_friendly',onConfirm:async decision=>{
-   window.SXILocalReview.save(storage,{stravaId:1,date:'2027-04-10'},decision);
-   status.textContent='Test saved: '+decision.action+(decision.competition?' · '+decision.competition:'')+' (temporary only)';
-  }});
-  host.append(status);root.append(host);
- }
  const fixtureSelector=root.querySelector('#sxiDriblFixture');
  if(fixtureSelector)fixtureSelector.onchange=e=>{state.driblPreviewId=e.target.value;save();};
  const confirmSample=root.querySelector('#sxiDriblConfirm');
@@ -189,3 +178,17 @@ function init(){const nav=document.getElementById('nav');if(!nav||document.getEl
 queueMicrotask(()=>{const selected=(base().matches||[]).find(m=>idFor(m)===state.selectedMatchId);if(selected)window.dispatchEvent(new CustomEvent('pitchpulse:soccer-selected',{detail:selected}));});window.addEventListener('pitchpulse:soccer-filters-changed',drawSoccerMatch);window.addEventListener('storage',e=>{if(e.key===LEGACY||e.key===KEY){if(e.key===KEY)state=Object.assign(defaults(),read(KEY,{}));draw()}})}
 document.addEventListener('pitchpulse:match-updated',drawSoccerMatch);if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
+;(()=>{function mountDiagnostic(){
+ if(new URLSearchParams(location.search).get('sxireviewtest')==='1'&&window.SXIReviewControl&&window.SXILocalReview&&document.getElementById('sxiHistoricReview')&&!document.getElementById('sxiReviewDiagnostic')){
+  const host=document.createElement('div');host.className='card';host.id='sxiReviewDiagnostic';
+  const title=document.createElement('p');title.textContent='2027 review layout test · simulated recording';host.append(title);
+  const status=document.createElement('p');status.className='muted';status.setAttribute('role','status');
+  const values=new Map(), storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+  window.SXIReviewControl.mount(host,{needsReview:true,classification:'match',competition:'preseason_friendly',onConfirm:async decision=>{
+   window.SXILocalReview.save(storage,{stravaId:1,date:'2027-04-10'},decision);
+   status.textContent='Test saved: '+decision.action+(decision.competition?' · '+decision.competition:'')+' (temporary only)';
+  }});
+  host.append(status);document.getElementById('sxiHistoricReview').before(host);
+ }
+
+}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mountDiagnostic);else mountDiagnostic();})();
