@@ -19,7 +19,7 @@ function mount(container, options){
    field.style.cssText="display:flex;flex-wrap:wrap;gap:6px;border:0;padding:6px 0;margin:0";
    for(const [key,title] of items){
     const btn=doc.createElement("button");btn.type="button";btn.textContent=title;
-    btn.setAttribute("aria-pressed",String(key===value));btn.disabled=busy;
+    btn.style.cssText=key===value?"background:#b7f36b!important;color:#182019!important;border:1px solid #b7f36b!important":"background:#293235!important;color:#e5e9e7!important;border:1px solid #596368!important";btn.setAttribute("aria-pressed",String(key===value));btn.disabled=busy;
     btn.onclick=()=>{change(key);render();};field.append(btn);
    }
    body.append(field);
