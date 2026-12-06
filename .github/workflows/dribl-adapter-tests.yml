@@ -2,6 +2,8 @@ name: Dribl fixture adapter tests
 on:
   pull_request:
     paths:
+      - 'index.html'
+      - 'tests/legacy-classification.test.cjs'
       - 'backup.js'
       - 'tests/competition-backup.test.cjs'
       - 'dribl-fixture-adapter.js'
@@ -23,4 +25,4 @@ jobs:
       - name: Check adapter syntax
         run: node --check dribl-fixture-adapter.js
       - name: Run adapter tests
-        run: node --test tests/dribl-fixture-adapter.test.cjs tests/dribl-review-control.test.cjs tests/dribl-local-review.test.cjs tests/competition-backup.test.cjs
+        run: node --test tests/dribl-fixture-adapter.test.cjs tests/dribl-review-control.test.cjs tests/dribl-local-review.test.cjs tests/competition-backup.test.cjs tests/legacy-classification.test.cjs
