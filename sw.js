@@ -1,4 +1,4 @@
-const CACHE='strideeleven-pwa-v74-running-accents';
+const CACHE='strideeleven-pwa-v75-running-selection';
 const ASSETS=['./','./index.html','./backup.js?v=160','./v84.js?v=161','./dribl-review-control.js?v=163','./dribl-local-review.js?v=160','./dribl-fixture-adapter.js?v=149','./manifest.webmanifest?brand=sxi-20261110','./icon-192.png?brand=sxi-20261110','./icon-512.png?brand=sxi-20261110','./favicon.png?brand=sxi-20261110','./splash-strideeleven.jpg'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(Promise.all([caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('pitchpulse-pwa-')||key.startsWith('strideeleven-pwa-')).filter(key=>key!==CACHE).map(key=>caches.delete(key)))),self.clients.claim()])));
