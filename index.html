@@ -203,7 +203,7 @@ function sxiSessionCards(kind,entries){
  const shown=all?list:list.slice(0,football?5:3);
  const cards=shown.map(entry=>{const item=football?entry.m:entry.r,index=entry.i,km=Number(item.km)||0;
  const meta=football?((Number(item.elapsedMin)||Number(item.min)||0).toFixed(0)+' min · '+(soccerKind(item)==='match'?'Match':'Training')):(km?pace((Number(item.min)||0)/km):'—')+' /km · '+(Number(item.min)||0).toFixed(0)+' min';
- return '<button type="button" class="sxi-session-card" onclick="v7SelectHistory(\''+kind+'\','+index+');sxiHighlightSession(\''+kind+'\','+index+')"><small>'+esc(v81Date(item.date))+'</small><b>'+esc(item.name||'Session')+'</b><strong>'+km.toFixed(2)+' km</strong><small>'+esc(meta)+'</small></button>';}).join('');
+ return '<button type="button" class="sxi-session-card" data-sxi-activity="'+(football?(soccerKind(item)==='match'?'football':'training'):'running')+'" onclick="v7SelectHistory(\''+kind+'\','+index+');sxiHighlightSession(\''+kind+'\','+index+')"><small>'+esc(v81Date(item.date))+'</small><b>'+esc(item.name||'Session')+'</b><strong>'+km.toFixed(2)+' km</strong><small>'+esc(meta)+'</small></button>';}).join('');
  return '<div class="sxi-session-grid">'+cards+'</div>'+(list.length>(football?5:3)?'<button class="secondary" onclick="sxiToggleSessions(\''+kind+'\')">'+(all?'Show less':'Show more ('+(list.length-(football?5:3))+')')+'</button>':'');
 }
 function sxiToggleSessions(kind){if(kind==='soccer')sxiShowAllFootball=!sxiShowAllFootball;else sxiShowAllRun=!sxiShowAllRun;render();}
@@ -1120,4 +1120,12 @@ header .sxi-adaptive-brand span{color:var(--sxi-page-accent)}
 :root[data-sxi-theme="light"] #nav button.active .sxi-icon-outline{stroke:#202c26}
 #nav button[data-page="running"] .sxi-icon-line{stroke-width:1.15}
 #nav button[data-page="running"] .sxi-icon-outline{stroke-width:2.5}
+</style><style id="sxi-session-colours">
+.sxi-session-card[data-sxi-activity="running"]{--sxi-session-accent:var(--sxi-running)}
+.sxi-session-card[data-sxi-activity="football"]{--sxi-session-accent:var(--sxi-football)}
+.sxi-session-card[data-sxi-activity="training"]{--sxi-session-accent:var(--sxi-training)}
+html[data-sxi-theme] main .sxi-session-card[data-sxi-activity]{background:var(--sxi-inner);color:var(--sxi-text);border:1px solid var(--sxi-border);border-left:4px solid var(--sxi-session-accent)}
+html[data-sxi-theme] main .sxi-session-card[data-sxi-activity].sxi-active{border-color:var(--sxi-session-accent)}
+html[data-sxi-theme] main .sxi-session-card[data-sxi-activity] strong{color:var(--sxi-text)}
+html[data-sxi-theme] main .sxi-session-card[data-sxi-activity] small{color:var(--sxi-muted)}
 </style></body></html>
