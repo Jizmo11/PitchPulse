@@ -85,7 +85,7 @@ apply();document.addEventListener('DOMContentLoaded',apply);
 :root[data-sxi-theme="light"]{--sxi-bg:#f1f4f2;--sxi-card:#ffffff;--sxi-inner:#edf0ee;--sxi-text:#202c26;--sxi-muted:#63716a;--sxi-border:#d8e0da}
 </style>
 </head><body><div id="strideelevenSplash" role="status" aria-label="Loading StrideEleven"><img src="./splash-strideeleven.jpg" alt="StrideEleven — Football Performance" onerror="this.parentNode.remove()"></div><script>(function(){function closeSplash(){var el=document.getElementById("strideelevenSplash");if(!el)return;el.classList.add("sxi-hide");setTimeout(function(){if(el.parentNode)el.remove()},400)}window.addEventListener("load",function(){setTimeout(closeSplash,2500)},{once:true});setTimeout(closeSplash,10000)})();</script>
-<header class="v82-global-header"><div class="v82-header-row"><div><div class="accent v82-brand">StrideEleven</div><h1 id="pageTitle">Performance Dashboard</h1><div class="muted" id="v82Tagline">EVERY STRIDE, EVERY MATCH</div></div><button id="v82HeaderAction" class="v82-header-action hidden" type="button" onclick="v82HeaderClick()">+ Create Workout</button></div></header>
+<header class="v82-global-header"><div class="v82-header-row"><div><div class="v82-brand sxi-adaptive-brand" aria-label="StrideEleven">S<span>XI</span></div><h1 id="pageTitle">Performance Dashboard</h1><div class="muted" id="v82Tagline">EVERY STRIDE, EVERY MATCH</div></div><button id="v82HeaderAction" class="v82-header-action hidden" type="button" onclick="v82HeaderClick()">+ Create Workout</button></div></header>
 <main class="wrap">
 <section id="overview" class="active"><div id="sxiBuildBadge" style="display:flex;justify-content:flex-end;margin:0 0 8px"><button type="button" id="sxiBuildToggle" class="secondary smallbtn" style="font-size:11px;padding:5px 9px;color:#b7f36b" onclick="document.getElementById('sxiBuildDetails').classList.toggle('hidden');sxiCheckBuild()">SXI Build · checking…</button></div><details class="card" id="sxiAppearanceSettings"><summary>Appearance (preview)</summary><label for="sxiAppearance">Theme</label><select id="sxiAppearance" onchange="SXIAppearance.set(this.value)"><option value="dark">Dark</option><option value="light">Light</option><option value="system">System</option></select><p class="muted">Theme preference preview. Existing screens will adopt the palette progressively.</p></details><div id="sxiBuildDetails" class="card hidden" style="font-size:12px"><strong>Deployment &amp; Training diagnostics</strong><div id="sxiBuildText" style="margin-top:8px;white-space:pre-wrap">Checking deployed version…</div><button class="secondary smallbtn" type="button" onclick="sxiCheckBuild()" style="margin-top:8px">Check again</button></div>
 <details class="card v83-strava" id="v83StravaDetails"><summary><span class="v83-status-dot" aria-hidden="true" style="color:#bdbdbd">…</span> <strong id="v83StravaLabel">Checking Strava…</strong><span class="v83-sync" role="button" tabindex="0" onclick="event.preventDefault();event.stopPropagation();syncStrava()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();syncStrava()}">⟳ Reload</span></summary><div class="v83-strava-content"><p class="muted">Strava supplies running and soccer activities throughout StrideEleven.</p><div id="stravaStatus" class="syncstatus">Checking connection…</div><p class="muted">Last successful sync: <span id="v83LastSync">Not recorded on this device</span></p><div class="row" style="justify-content:flex-start;flex-wrap:wrap"><button id="connectStrava" onclick="connectStrava()">Connect Strava</button><button class="secondary" onclick="syncStrava()">Sync activities</button><button class="secondary" onclick="disconnectStrava()">Disconnect</button></div><p class="muted">Automatic syncing while the app is open requires a connected server. For now, tap Sync to refresh. Match-only analysis is not calculated from summary data.</p></div></details>
@@ -550,7 +550,7 @@ v8Init();render();
 
 // PitchPulse v8.2: read-only home and match contributions. Never overwrite existing records.
 const v82Pages={overview:['Performance Dashboard','YOUR SEASON AT A GLANCE',''],training:['Training Planner','PLAN. TRAIN. PROGRESS.','+ Create Workout'],running:['Running','RUN. TRACK. IMPROVE.','+ Add Run'],soccer:['Match Centre','PLAY. ANALYSE. PERFORM.','+ Add Session'],recovery:['Recovery Centre','MONITOR. RECOVER. RETURN.','']};
-function v82HeaderUpdate(page){const a=v82Pages[page]||v82Pages.overview;$('pageTitle').textContent=a[0];$('v82Tagline').textContent=a[1];$('v82HeaderAction').textContent=a[2];$('v82HeaderAction').classList.toggle('hidden',!a[2]);}
+function v82HeaderUpdate(page){document.documentElement.dataset.sxiPage=page;const a=v82Pages[page]||v82Pages.overview;$('pageTitle').textContent=a[0];$('v82Tagline').textContent=a[1];$('v82HeaderAction').textContent=a[2];$('v82HeaderAction').classList.toggle('hidden',!a[2]);}
 function v82HeaderClick(){const page=document.querySelector('section.active')?.id;if(page==='training')v8StartNew();else if(page==='running')v81ToggleManual('run');else if(page==='soccer')v81ToggleManual('soccer');}
 function v82Navigate(page){const button=document.querySelector(`#nav button[data-page="${page}"]`);if(button)button.click();}
 $('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-page]');if(b)v82HeaderUpdate(b.dataset.page)});v82HeaderUpdate('overview');
@@ -1100,4 +1100,15 @@ html[data-sxi-theme] main.wrap :is(input:not([type=range]):not([type=checkbox]):
 html[data-sxi-theme] #nav button:not(.active){color:var(--sxi-muted)}
 html[data-sxi-theme] #sxiAppearanceSettings summary{color:var(--sxi-text);cursor:pointer}
 </style>
-</body></html>
+<style id="sxi-adaptive-brand-css">
+:root{--sxi-page-accent:var(--sxi-brand)}
+:root[data-sxi-page="training"]{--sxi-page-accent:var(--sxi-training)}
+:root[data-sxi-page="running"]{--sxi-page-accent:var(--sxi-running)}
+:root[data-sxi-page="soccer"]{--sxi-page-accent:var(--sxi-football)}
+:root[data-sxi-page="recovery"]{--sxi-page-accent:var(--sxi-recovery)}
+header .sxi-adaptive-brand{font-size:30px;line-height:1.1;letter-spacing:-1px;font-weight:800;color:var(--sxi-text)}
+header .sxi-adaptive-brand span{color:var(--sxi-page-accent)}
+:root[data-sxi-theme="light"] header .sxi-adaptive-brand span{-webkit-text-stroke:1px #202c26;paint-order:stroke fill}
+#nav button.active{color:var(--sxi-page-accent);border-bottom:3px solid var(--sxi-page-accent)}
+:root[data-sxi-theme="light"] #nav button.active{color:var(--sxi-text)}
+</style></body></html>
