@@ -30,3 +30,5 @@ test('ambiguous fixtures show choices',async()=>{
  await ui.find('Confirm classification').onclick();
  assert.equal(saved.fixture_id,'b');
 });
+
+require('node:test').test('fixture indicators distinguish coverage from no match',()=>{const {fixtureStatus}=require('../dribl-review-control.js'),a=require('node:assert/strict');a.equal(fixtureStatus({classification:'match'}),'awaiting');a.equal(fixtureStatus({classification:'match',coverageComplete:true}),'unmatched');a.equal(fixtureStatus({candidates:['f']}),'review');a.equal(fixtureStatus({linked:true}),'matched');a.equal(fixtureStatus({classification:'training'}),null);a.equal(fixtureStatus({competition:'preseason_friendly'}),null);a.equal(fixtureStatus({requiresReview:true}),'review');});

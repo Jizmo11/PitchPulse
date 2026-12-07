@@ -48,5 +48,11 @@ function mount(container, options){
  }
  render();container.append(panel);return panel;
 }
-const api={mount};if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.SXIReviewControl=api;
+function fixtureStatus({classification,competition,linked=false,coverageComplete=false,candidates=[],requiresReview=false}={}){
+ if(classification==="training"||competition==="preseason_friendly")return null;
+ if(linked===true)return "matched";
+ if(requiresReview===true||Array.isArray(candidates)&&candidates.length>0)return "review";
+ return coverageComplete===true?"unmatched":"awaiting";
+}
+const api={mount,fixtureStatus};if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.SXIReviewControl=api;
 })(typeof window!=="undefined"?window:globalThis);
