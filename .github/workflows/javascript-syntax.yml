@@ -36,6 +36,11 @@ jobs:
           let match, n = 0;
           while ((match = re.exec(html)) !== null) {
             if (/\bsrc\s*=/.test(match[1]) || !match[2].trim()) continue;
+            if (/\btype\s*=\s*["']application\/json["']/i.test(match[1])) {
+              try { JSON.parse(match[2]); console.log('PASS inline JSON'); }
+              catch (error) { console.error('Invalid inline JSON: ' + error.message); failed = true; }
+              continue;
+            }
             check('index.html inline script #' + (++n), match[2]);
           }
           if (failed) process.exitCode = 1;
