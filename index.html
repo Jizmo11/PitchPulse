@@ -417,10 +417,10 @@ async function v84SoccerMapLoad(st,mode,period){const el=document.getElementById
    }
   });
   new FitControl().addTo(v84SoccerMap);
-  const line=L.polyline(pts,{color:'#b7f36b',weight:2}).addTo(v84SoccerMap);
+  const line=L.polyline(pts,{color:sxiFootballRouteColour(v84SoccerItem),weight:2}).addTo(v84SoccerMap);
   fitPitch();
  }else{
-  const line=L.polyline(pts,{color:'#b7f36b',weight:2}).addTo(v84SoccerMap);
+  const line=L.polyline(pts,{color:sxiFootballRouteColour(v84SoccerItem),weight:2}).addTo(v84SoccerMap);
   v84SoccerMap.fitBounds(line.getBounds(),{padding:[24,24]});
  }
 setTimeout(()=>v84SoccerMap&&v84SoccerMap.invalidateSize(),200);}
