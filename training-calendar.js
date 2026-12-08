@@ -194,11 +194,11 @@ document.addEventListener('click',e=>{
  if(action==='season-training'){
  const dialog=document.createElement('dialog');dialog.className='sxi-options-dialog';
  const today=localDate(new Date()),start=today>c.start?today:c.start;
- dialog.innerHTML='<h3>Add season training</h3><label>Training days</label>'+days.map(d=>'<label><input style="width:auto" type="checkbox" value="'+d+'" '+(d==='Wednesday'?'checked':'')+'> '+d+'</label>').join('')+'<label>From <input type="date" id="sxi-season-start" value="'+esc(start)+'"></label><label>Until <input type="date" id="sxi-season-end" value="'+esc(add(c.start,c.weeks*7-1))+'"></label><p>Extends this plan if needed. Dribl dates will be supported separately.</p><button data-save="yes">Add training</button><button data-save="no">Cancel</button>';
+ dialog.innerHTML='<h3>Add season training</h3><label>Training days</label>'+days.map(d=>'<label><input style="width:auto" type="checkbox" value="'+d+'" '+''+'> '+d+'</label>').join('')+'<label>From <input type="date" id="sxi-season-start" value="'+esc(start)+'"></label><label>Until <input type="date" id="sxi-season-end" value="'+esc(add(c.start,c.weeks*7-1))+'"></label><p>Extends this plan if needed. Dribl dates will be supported separately.</p><button data-save="yes">Add training</button><button data-save="no">Cancel</button>';
  document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});
  dialog.addEventListener('click',ev=>{const choice=ev.target.closest('button')?.dataset.save;if(!choice)return;if(choice==='no'){dialog.close();return;}
  const from=dialog.querySelector('#sxi-season-start').value,to=dialog.querySelector('#sxi-season-end').value,chosen=[...dialog.querySelectorAll('input[type=checkbox]:checked')].map(x=>x.value),weeks=Math.ceil((diff(to,c.start)+1)/7);
- if(!chosen.length||!from||!to||from<start||to<from||!Number.isInteger(weeks)||weeks>52){alert('Choose training days and valid future dates within 52 weeks of the plan start.');return;}
+ if(!chosen.length||!from||!to||from<start||to<from||!Number.isInteger(weeks)||weeks>52){alert('Select at least one training day and valid future dates within 52 weeks of the plan start.');return;}
  const conflict=templates(p).some(t=>t.type==='Soccer'&&chosen.includes(t.day)&&(!t.seasonRange||(t.seasonRange.start<=to&&t.seasonRange.end>=from)));
  if(conflict){alert('Football training already exists on a selected day in this date range. Edit the existing session instead.');return;}
  freezePast(p,c);
