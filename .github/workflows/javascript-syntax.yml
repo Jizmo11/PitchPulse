@@ -45,3 +45,6 @@ jobs:
           }
           if (failed) process.exitCode = 1;
           NODE
+
+      - name: Football combination regression tests
+        run: node --test tests/football-combination.test.js
