@@ -70,6 +70,15 @@ function recordingTimeline(group,matches){
  }
  return {segments,gapSeconds,elapsedSeconds:(segments.at(-1).end-origin)/1000};
 }
-const api={createGroup,removeGroup,groupForRecording,summarizeGroup,savedGroups,saveGroup,undoGroup,projectSessions,recordingTimeline};
+function segmentStreams(timeline,streamsById){
+ return timeline.segments.map(segment=>{
+  const streams=streamsById[segment.id];
+  if(!streams||!Array.isArray(streams.time)||!Array.isArray(streams.latlng)||streams.time.length!==streams.latlng.length)throw Error('GPS stream unavailable for recording '+segment.id);
+  const points=streams.time.map((t,i)=>({time:segment.offset+Number(t),latlng:streams.latlng[i]})).filter(p=>Number.isFinite(p.time)&&Array.isArray(p.latlng)&&p.latlng.length>=2&&p.latlng.every(Number.isFinite)&&Math.abs(p.latlng[0])<=90&&Math.abs(p.latlng[1])<=180&&p.time>=segment.offset&&p.time<=segment.offset+segment.duration);
+  if(points.length<2)throw Error('Insufficient GPS samples for recording '+segment.id);
+  return {id:segment.id,points};
+ });
+}
+const api={createGroup,removeGroup,groupForRecording,summarizeGroup,savedGroups,saveGroup,undoGroup,projectSessions,recordingTimeline,segmentStreams};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.SXIFootballCombination=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
