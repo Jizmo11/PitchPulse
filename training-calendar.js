@@ -44,7 +44,10 @@ function freezePast(p,c){
 window.sxiFreezeTrainingHistory=()=>{for(const p of db.trainingPlans||[])freezePast(p,config(p));persist();};
 const completed=(p,c,t)=>{const key=add(weekStart(c),days.indexOf(t.scheduledDay));return (db.trainingCompleted||[]).some(h=>String(h.templateId)===String(t.id)&&h.planId===p.id&&String(h.week)===String(c.week))|| (db.trainingCompleted||[]).some(h=>!h.templateId&&sameLegacy(h,t)&&h.day===t.scheduledDay&&String(h.week)===String(c.week)&&historicalRecords(p,c).includes(h))};
 // Planner completion requires explicit classification, not the legacy display fallback.
+const footballSessions=()=>window.SXIFootballCombination?SXIFootballCombination.projectSessions(db,soccerStatsIncluded):(db.matches||[]);
+const footballId=m=>String(m.combined?m.id:m.stravaId);
 function plannerFootballKind(m){
+ if(m?.combined)return m.kind==='match'?'Match':'Soccer';
  if(!m?.stravaId||typeof soccerStatsIncluded!=='function'||!soccerStatsIncluded(m))return null;
  try{const kind=JSON.parse(localStorage.getItem('sxi_football_classifications_v1')||'{}')['strava:'+m.stravaId];return kind==='match'?'Match':kind==='training'?'Soccer':null;}catch{return null;}
 }
@@ -61,15 +64,15 @@ function matching(p,c){
   const options=available.filter(x=>!used.has(x.id)&&x.km+1e-8>=minimum&&diff(x.date,day)===0).sort((a,b)=>Math.abs(diff(a.date,day))-Math.abs(diff(b.date,day))||a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
   if(options.length){const x=options[0];out[t.id]={runId:x.id,date:x.date,km:x.km,auto:true};used.add(x.id);}
  }
- const football=(Array.isArray(db.matches)?db.matches:[]).filter(m=>plannerFootballKind(m));
+ const football=footballSessions().filter(m=>plannerFootballKind(m));
  const reservedFootball=new Set();for(const z of Object.values(settings()))for(const w of Object.values(z.assignments||{}))for(const v of Object.values(w))if(v.footballId)reservedFootball.add(String(v.footballId));
  for(const t of items.filter(t=>['Soccer','Match'].includes(t.type)&&!disposition(c,t)&&!completed(p,c,t))){
   const day=add(start,days.indexOf(t.scheduledDay));
   if(day>localDate(new Date()))continue;
-  const saved=assigned[t.id];if(saved?.footballId){const m=football.find(m=>String(m.stravaId)===String(saved.footballId)&&localDate(m.date)===day&&plannerFootballKind(m)===t.type);if(m)out[t.id]={...saved,date:day,km:Number(m.km)||0};continue;}
-  const recordings=(db.matches||[]).filter(m=>m.stravaId&&soccerStatsIncluded(m)&&localDate(m.date)===day);
+  const saved=assigned[t.id];if(saved?.footballId){const m=football.find(m=>footballId(m)===String(saved.footballId)&&localDate(m.date)===day&&plannerFootballKind(m)===t.type);if(m)out[t.id]={...saved,date:day,km:Number(m.km)||0};continue;}
+  const recordings=footballSessions().filter(m=>(m.stravaId||m.combined)&&soccerStatsIncluded(m)&&localDate(m.date)===day);
   if(recordings.length!==1)continue;
-  const candidates=football.filter(m=>localDate(m.date)===day&&plannerFootballKind(m)===t.type&&!reservedFootball.has(String(m.stravaId)));
+  const candidates=football.filter(m=>localDate(m.date)===day&&plannerFootballKind(m)===t.type&&!reservedFootball.has(footballId(m))&&!(m.memberIds||[]).some(id=>reservedFootball.has(id)));
   if(candidates.length!==1)continue;
   let competing=0;
   for(const plan of db.trainingPlans){
@@ -80,7 +83,7 @@ function matching(p,c){
   }
   if(competing!==1)continue;
   const m=candidates[0];
-  out[t.id]={footballId:String(m.stravaId),date:day,km:Number(m.km)||0,auto:true};
+  out[t.id]={footballId:footballId(m),date:day,km:Number(m.km)||0,auto:true};
  }
  return out;
 }
@@ -114,7 +117,7 @@ function render(){
  }).join('')||'<p class="muted">Create a workout to begin a training plan.</p>';
 }
 function sxiPlanIcon(type){const icons={"Strength":["0 0 48 48","M9 10H16V38H9ZM32 10H39V38H32ZM9 16H5V32H9M39 16H43V32H39M16 21H32M16 27H32M2 24H5M43 24H46"],"Run":["-8 0 76 48","M17 9Q21 8 24 14Q29 20 35 13Q38 11 41 18Q45 26 55 28Q62 30 59 35Q54 40 40 38L19 34Q12 33 13 27ZM13 27Q23 32 40 33Q53 36 60 31M30 19L37 16M35 23L42 20M-2 10H7M-6 17H5M-3 24H4"],"Soccer":["0 0 32 32","M22 3V28M17 29H28M22 4L30 7L22 11M4 26L9 12H12L17 26ZM2 28H19M7 18H14M5 23H16"],"Match":["0 0 48 48","M24 4A20 20 0 1 0 24 44A20 20 0 1 0 24 4ZM24 15L33 21L30 31H18L15 21ZM18 5L24 9L30 5M24 9V15M5 17L11 16L15 21M11 16L9 30L4 26M43 17L37 16L33 21M37 16L39 30L44 26M18 31L13 38L16 42M30 31L35 38L32 42M13 38L8 36M35 38L40 36"]};icons.Rest=["0 0 32 32","M25 22A12 12 0 0 1 10 5A12 12 0 1 0 25 22Z"];const icon=Object.hasOwn(icons,type)?icons[type]:null;return icon?'<svg class="sxi-plan-icon" viewBox="'+icon[0]+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+icon[1]+'"/></svg> ':'';}
-function openPlannerFootball(id){const i=db.matches.findIndex(m=>String(m.stravaId)===String(id));if(i<0)return;if(typeof v82Navigate==='function')v82Navigate('soccer');if(typeof v7SelectHistory==='function')v7SelectHistory('soccer',i);}
+function openPlannerFootball(id){if(String(id).startsWith('football-group:')){if(typeof v82Navigate==='function')v82Navigate('soccer');if(typeof sxiSelectCombined==='function')sxiSelectCombined(id);return;}const i=db.matches.findIndex(m=>String(m.stravaId)===String(id));if(i<0)return;if(typeof v82Navigate==='function')v82Navigate('soccer');if(typeof v7SelectHistory==='function')v7SelectHistory('soccer',i);}
 function sxiStravaHistory(){
  const history=$('v8CompletedHistory');if(!history)return;
  const records=[],seenRuns=new Set(),seenFootball=new Set();
