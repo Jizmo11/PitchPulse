@@ -1165,18 +1165,33 @@ html[data-sxi-page="running"] #v82HeaderAction,#running .sxi-metric-switch .sxi-
  function refreshCombination(){
   const host=document.getElementById('sxiCombinationPreview');if(!host)return;
   const current=sxi117Item();host.replaceChildren();host.hidden=true;
-  if(!current?.stravaId||!window.SXIFootballCombination)return;
+  if(!current||!window.SXIFootballCombination)return;
+  const api=SXIFootballCombination,groups=api.savedGroups(db);
+  const assigned=ids=>Object.values(db.sxiCalendar||{}).some(c=>Object.values(c.assignments||{}).some(w=>Object.values(w).some(v=>ids.includes(String(v.footballId)))));
+  if(current.combined){
+   host.hidden=false;const undo=document.createElement('button');undo.className='secondary';undo.textContent='Undo combination';host.append(undo);
+   undo.onclick=()=>{if(assigned([current.id]))return alert('Remove the Planner assignment before undoing.');if(!confirm('Restore the individual recordings? Combined boundaries will be removed.'))return;const i=db.matches.findIndex(m=>current.memberIds.includes(String(m.stravaId)));api.undoGroup(db,current.id);sxi117Selected=null;save();if(i>=0)v7SelectHistory('soccer',i);};return;
+  }
+  if(!current.stravaId)return;
   const date=String(current.date||'').slice(0,10);
-  const candidates=db.matches.filter(m=>m.stravaId&&soccerStatsIncluded(m)&&String(m.date||'').slice(0,10)===date);
+  const candidates=db.matches.filter(m=>m.stravaId&&soccerStatsIncluded(m)&&!api.groupForRecording(groups,m.stravaId)&&String(m.date||'').slice(0,10)===date);
   if(candidates.length<2)return;
   host.hidden=false;
   const heading=document.createElement('h4');heading.textContent='Multiple recordings';host.append(heading);
   const checks=[];
   for(const m of candidates){const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.value=String(m.stravaId);check.checked=m===current;checks.push(check);label.append(check,document.createTextNode(' '+(m.name||'Football')+' · '+(Number(m.km)||0).toFixed(2)+' km'));const row=document.createElement('div');row.append(label);host.append(row);}
   const kind=document.createElement('select');for(const [value,label] of [['training','Club Training'],['match','Match']]){const option=document.createElement('option');option.value=value;option.textContent=label;kind.append(option);}kind.value=soccerKind(current);host.append(kind);
-  const button=document.createElement('button');button.className='secondary';button.textContent='Preview combination';host.append(button);
+  const button=document.createElement('button');button.className='secondary';button.textContent='Combine recordings';host.append(button);
   const result=document.createElement('p');result.className='muted';result.setAttribute('aria-live','polite');host.append(result);
-  button.onclick=()=>{try{const group=SXIFootballCombination.createGroup({matches:candidates,ids:checks.filter(c=>c.checked).map(c=>c.value),kind:kind.value,date});const summary=SXIFootballCombination.summarizeGroup(group,candidates);result.textContent=summary.recordingCount+' recordings · '+(summary.km===null?'Distance unavailable':summary.km.toFixed(2)+' km')+' · Preview only';}catch(e){result.textContent=e.message;}};
+  button.onclick=()=>{try{
+   const ids=checks.filter(c=>c.checked).map(c=>c.value);
+   const group=api.createGroup({matches:candidates,groups,ids,kind:kind.value,date});
+   const summary=api.summarizeGroup(group,candidates);api.recordingTimeline(group,candidates);
+   if(summary.km===null)throw Error('Distance unavailable.');
+   if(assigned(ids))throw Error('Remove existing Planner assignments before combining.');
+   if(!confirm('Combine '+ids.length+' recordings · '+summary.km.toFixed(2)+' km? Original recordings will be preserved.'))return;
+   api.saveGroup(db,{ids,kind:kind.value,date});save();sxiSelectCombined(group.id);
+  }catch(e){result.textContent=e.message;}};
  }
  window.addEventListener('pitchpulse:soccer-selected',refreshCombination);
  window.addEventListener('pitchpulse:soccer-filters-changed',refreshCombination);
