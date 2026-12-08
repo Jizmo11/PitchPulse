@@ -33,7 +33,7 @@ function preview(index){
  previewIndex=index;root.dataset.activity=t.type==='Match'?'match':'training';root.hidden=false;document.body.classList.add('sxi-workout-open');
  const exercises=Array.isArray(t.exercises)?t.exercises:[];
  if(t.type==='Match'||(t.type==='Soccer'&&!exercises.length)){
- root.innerHTML='<div class="wc-header"><div><small class="wc-accent">SXI · FOOTBALL</small><h2>'+esc(t.name)+'</h2><span class="wc-muted">'+esc(t.day)+' · '+(t.type==='Match'?'Game day':'Football training')+'</span></div><button data-action="close">Close ✕</button></div><div class="wc-body"><div class="wc-card">'+(t.notes?'<p>'+esc(t.notes)+'</p>':'<p>Planned football session</p>')+'</div><div class="wc-row"><button class="wc-primary" data-action="manual">Mark complete</button><button data-action="edit">Edit session</button></div></div>';return;
+ root.innerHTML='<div class="wc-header"><div><small class="wc-accent">SXI · FOOTBALL</small><h2>'+esc(t.name)+'</h2><span class="wc-muted">'+esc(t.day)+' · '+(t.type==='Match'?'Game day':'Club Training')+'</span></div><button data-action="close">Close ✕</button></div><div class="wc-body"><div class="wc-card">'+(t.notes?'<p>'+esc(t.notes)+'</p>':'<p>Planned football session</p>')+'</div><div class="wc-row"><button class="wc-primary" data-action="manual">Mark complete</button><button data-action="edit">Edit session</button></div></div>';return;
  }
  const totalSets=exercises.reduce((n,e)=>n+(Number(e.sets)||0),0);
  const missing=exercises.filter(e=>!e.recoveryMode||e.recoveryMode==='none').length;
