@@ -8,3 +8,30 @@ test('group and undo preserve source data',()=>{const before=JSON.stringify(matc
 test('reject duplicate, missing, overlapping and different-day members',()=>{for(const extra of [{ids:['1','1']},{ids:['1','3']},{groups:[make()]},{date:'2026-12-03'},{kind:'unknown'}])assert.throws(()=>make(extra));});
 test('aggregate elapsed metrics without averaging averages',()=>{const s=summarizeGroup(make(),matches);assert.ok(Math.abs(s.km-7.98)<1e-9);assert.equal(s.elapsedMin,88);assert.ok(Math.abs(s.elapsedAverage-7.98*60/88)<1e-9);assert.equal(s.top,30.2);});
 test('missing metrics and suspicious speeds are not fabricated',()=>{const s=summarizeGroup(make(),[matches[0],{...matches[1],km:null,top:55}]);assert.equal(s.km,null);assert.equal(s.elapsedAverage,null);assert.equal(s.top,null);assert.throws(()=>summarizeGroup(make(),[matches[0]]));});
+
+const {saveGroup,undoGroup,projectSessions}=require('../football-combination.js');
+test('saved combination counts once and preserves distance through undo',()=>{
+ const db={matches:structuredClone(matches)};
+ const original=JSON.stringify(db.matches);
+ const group=saveGroup(db,{ids:['1','2'],date,kind:'training'});
+ const projected=projectSessions(db);
+ assert.equal(projected.length,1);
+ assert.ok(Math.abs(projected[0].km-7.98)<1e-9);
+ assert.equal(projected[0].kind,'training');
+ assert.throws(()=>saveGroup(db,{ids:['1','2'],date,kind:'match'}));
+ assert.equal(undoGroup(db,group.id),true);
+ assert.equal(projectSessions(db).length,2);
+ assert.equal(JSON.stringify(db.matches),original);
+});
+test('excluded or missing source falls back without losing visible activity',()=>{
+ const db={matches:structuredClone(matches)};
+ saveGroup(db,{ids:['1','2'],date,kind:'match'});
+ assert.deepEqual(projectSessions(db,m=>m.stravaId===1),[db.matches[0]]);
+ db.matches.pop();
+ assert.deepEqual(projectSessions(db),db.matches);
+});
+test('group metadata survives JSON round trip',()=>{
+ const db={matches:structuredClone(matches)};
+ saveGroup(db,{ids:['1','2'],date,kind:'match'});
+ assert.deepEqual(projectSessions(JSON.parse(JSON.stringify(db))),projectSessions(db));
+});
