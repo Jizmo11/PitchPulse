@@ -179,7 +179,7 @@ document.addEventListener('click',e=>{
  db.trainingCompleted ||= [];db.trainingCompleted.push({planId:p.id,templateId:t.id,week,date:add(weekStart(view),days.indexOf(t.scheduledDay)),day:t.scheduledDay,name:t.name,type:t.type,manual:true});persist();safeRender();dialog.close();return;
  }if(['football-training','football-match','recovery'].includes(pick)){
  const label=pick==='football-training'?'Club Training':pick==='football-match'?'Match':'Rest';
- dialog.innerHTML='<h3>Confirm swap</h3><p>'+esc(t.name)+' → '+label+'</p><p>Week '+week+' only. Future weeks remain unchanged.</p><button data-pick="confirm-'+pick+'">Confirm swap</button><button data-pick="cancel">Cancel</button>';return;
+ dialog.innerHTML='<h3>Confirm swap</h3><p>'+esc(t.name)+' → '+label+'</p><p>'+esc(t.scheduledDay)+' · Week '+week+'</p><button data-pick="confirm-'+pick+'">Confirm swap</button><button data-pick="cancel">Cancel</button>';return;
  }if(pick==='confirm-recovery'){if(!completed(p,view,t)&&!matching(p,view)[t.id]&&!disposition(view,t))apply('recovery');dialog.close();return;}
  if(['confirm-football-training','confirm-football-match','restore-type'].includes(pick)){
  if(completed(p,view,t)||matching(p,view)[t.id]||disposition(view,t))return;
