@@ -54,6 +54,22 @@ function projectSessions(database,include=()=>true){
  }
  return [...originals.filter(m=>!consumed.has(id(m))),...combined];
 }
-const api={createGroup,removeGroup,groupForRecording,summarizeGroup,savedGroups,saveGroup,undoGroup,projectSessions};
+function recordingTimeline(group,matches){
+ const segments=group.memberIds.map(x=>{
+  const m=matches.find(m=>id(m)===x);
+  const start=Date.parse(m?.startDate||'');
+  const duration=Number(m?.elapsedMin)*60;
+  if(!Number.isFinite(start)||!Number.isFinite(duration)||duration<=0)throw Error('Recording timestamps unavailable. Sync Strava first.');
+  return {id:x,start,end:start+duration*1000,duration};
+ }).sort((a,b)=>a.start-b.start);
+ const origin=segments[0].start;
+ let gapSeconds=0;
+ for(let i=0;i<segments.length;i++){
+  const s=segments[i];s.offset=(s.start-origin)/1000;
+  if(i){const gap=(s.start-segments[i-1].end)/1000;if(gap<0)throw Error('Recording times overlap. Review the original activities.');gapSeconds+=gap;}
+ }
+ return {segments,gapSeconds,elapsedSeconds:(segments.at(-1).end-origin)/1000};
+}
+const api={createGroup,removeGroup,groupForRecording,summarizeGroup,savedGroups,saveGroup,undoGroup,projectSessions,recordingTimeline};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.SXIFootballCombination=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
