@@ -177,14 +177,18 @@ document.addEventListener('click',e=>{
  if(week>=c.week||completed(p,view,t)||matching(p,view)[t.id]||disposition(view,t))return;
  if(!confirm('Confirm this workout was actually completed? No exercise results will be invented.'))return;
  db.trainingCompleted ||= [];db.trainingCompleted.push({planId:p.id,templateId:t.id,week,date:add(weekStart(view),days.indexOf(t.scheduledDay)),day:t.scheduledDay,name:t.name,type:t.type,manual:true});persist();safeRender();dialog.close();return;
- }if(['football-training','football-match','restore-type'].includes(pick)){
+ }if(['football-training','football-match','recovery'].includes(pick)){
+ const label=pick==='football-training'?'Club Training':pick==='football-match'?'Match':'Rest';
+ dialog.innerHTML='<h3>Confirm swap</h3><p>'+esc(t.name)+' → '+label+'</p><p>Week '+week+' only. Future weeks remain unchanged.</p><button data-pick="confirm-'+pick+'">Confirm swap</button><button data-pick="cancel">Cancel</button>';return;
+ }if(pick==='confirm-recovery'){if(!completed(p,view,t)&&!matching(p,view)[t.id]&&!disposition(view,t))apply('recovery');dialog.close();return;}
+ if(['confirm-football-training','confirm-football-match','restore-type'].includes(pick)){
  if(completed(p,view,t)||matching(p,view)[t.id]||disposition(view,t))return;
  c.overrides ||= {};c.overrides[week] ||= {};
  if(pick==='restore-type')delete c.overrides[week][t.id];
- else c.overrides[week][t.id]={type:pick==='football-match'?'Match':'Soccer',name:pick==='football-match'?'Match':'Club Training',km:'',target:'',exercises:[]};
+ else c.overrides[week][t.id]={type:pick==='confirm-football-match'?'Match':'Soccer',name:pick==='confirm-football-match'?'Match':'Club Training',km:'',target:'',exercises:[]};
  persist();safeRender();dialog.close();return;
  }if(pick==='change'){
- dialog.innerHTML='<h3>Swap to Run · Week '+week+'</h3><label>Workout name <input id="sxi-run-name" value="Run"></label><label>Planned distance (km) <input id="sxi-run-km" type="number" min="0.1" step="0.1" value="'+esc(Number(t.km)||5)+'"></label><button data-pick="save-run">Save this week only</button><button data-pick="cancel">Cancel</button>';return;
+ dialog.innerHTML='<h3>Swap to Run · Week '+week+'</h3><label>Workout name <input id="sxi-run-name" value="Run"></label><label>Planned distance (km) <input id="sxi-run-km" type="number" min="0.1" step="0.1" value="'+esc(Number(t.km)||5)+'"></label><button data-pick="save-run">Confirm swap</button><button data-pick="cancel">Cancel</button>';return;
  }if(pick==='save-run'){
  const km=Number(dialog.querySelector('#sxi-run-km').value),name=dialog.querySelector('#sxi-run-name').value.trim();
  if(!name||!Number.isFinite(km)||km<=0)return;
