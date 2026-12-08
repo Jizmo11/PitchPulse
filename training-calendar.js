@@ -110,15 +110,18 @@ function render(){
  }).join('')||'<p class="muted">Create a workout to begin a training plan.</p>';
 }
 function sxiPlanIcon(type){const icons={"Strength":["0 0 48 48","M9 10H16V38H9ZM32 10H39V38H32ZM9 16H5V32H9M39 16H43V32H39M16 21H32M16 27H32M2 24H5M43 24H46"],"Run":["-8 0 76 48","M17 9Q21 8 24 14Q29 20 35 13Q38 11 41 18Q45 26 55 28Q62 30 59 35Q54 40 40 38L19 34Q12 33 13 27ZM13 27Q23 32 40 33Q53 36 60 31M30 19L37 16M35 23L42 20M-2 10H7M-6 17H5M-3 24H4"],"Soccer":["0 0 32 32","M22 3V28M17 29H28M22 4L30 7L22 11M4 26L9 12H12L17 26ZM2 28H19M7 18H14M5 23H16"],"Match":["0 0 48 48","M24 4A20 20 0 1 0 24 44A20 20 0 1 0 24 4ZM24 15L33 21L30 31H18L15 21ZM18 5L24 9L30 5M24 9V15M5 17L11 16L15 21M11 16L9 30L4 26M43 17L37 16L33 21M37 16L39 30L44 26M18 31L13 38L16 42M30 31L35 38L32 42M13 38L8 36M35 38L40 36"]};icons.Rest=["0 0 32 32","M25 22A12 12 0 0 1 10 5A12 12 0 1 0 25 22Z"];const icon=Object.hasOwn(icons,type)?icons[type]:null;return icon?'<svg class="sxi-plan-icon" viewBox="'+icon[0]+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+icon[1]+'"/></svg> ':'';}
+function openPlannerFootball(id){const i=db.matches.findIndex(m=>String(m.stravaId)===String(id));if(i<0)return;if(typeof v82Navigate==='function')v82Navigate('soccer');if(typeof v7SelectHistory==='function')v7SelectHistory('soccer',i);}
 function sxiStravaHistory(){
  const history=$('v8CompletedHistory');if(!history)return;
- const records=[],seenRuns=new Set();
+ const records=[],seenRuns=new Set(),seenFootball=new Set();
  for(const p of db.trainingPlans||[]){
   const c=config(p),original=c.week;
   try{
    for(let week=1;week<=c.weeks;week++){
     c.week=week;const matched=matching(p,c);
-    for(const t of entries(p,c).filter(t=>t.type==='Run')){
+    for(const t of entries(p,c)){
+     const f=matched[t.id];if(f?.footballId){if(!seenFootball.has(f.footballId)){seenFootball.add(f.footballId);records.push({footballId:f.footballId,templateId:t.id,planId:p.id,name:t.name,date:f.date,km:f.km,week,type:t.type,scheduledDate:add(weekStart(c),days.indexOf(t.scheduledDay)),source:'football'});}continue;}
+     if(t.type!=='Run')continue;
      const m=matched[t.id];if(!m||seenRuns.has(m.runId))continue;
      const r=runs().find(x=>x.id===m.runId);if(!r)continue;
      seenRuns.add(m.runId);
@@ -140,7 +143,7 @@ function sxiStravaHistory(){
  });
  snapshots.forEach((x,i)=>{if(!consumed.has(i))merged.push(x);});
  merged.sort((a,b)=>b.date.localeCompare(a.date)||(a.source==='strava'?1:-1));
- history.innerHTML=merged.map(x=>'<div class="item"><b>'+esc(x.name||'Session')+'</b><br><span class="muted">'+esc(auDate(x.date))+' · Week '+esc(x.week)+' · '+(x.source==='strava'?'Run · '+km2(x.km)+' km · '+(Number(x.min)||0).toFixed(1)+' min · Strava':esc(x.type||'Workout')+(x.exercises?' · '+x.exercises+' exercises':''))+'</span></div>').join('')||'<p class="muted">No completed sessions yet.</p>';
+ history.innerHTML=merged.map(x=>'<div class="item"><b>'+esc(x.name||'Session')+'</b><br><span class="muted">'+esc(auDate(x.date))+' · Week '+esc(x.week)+' · '+(x.source==='football'?(x.type==='Match'?'Match':'Club Training')+' · '+km2(x.km)+' km · Strava':x.source==='strava'?'Run · '+km2(x.km)+' km · '+(Number(x.min)||0).toFixed(1)+' min · Strava':esc(x.type||'Workout')+(x.exercises?' · '+x.exercises+' exercises':''))+'</span>'+(x.footballId?'<button class="secondary smallbtn" data-sxi-football-link="'+esc(x.footballId)+'">View activity</button>':'')+'</div>').join('')||'<p class="muted">No completed sessions yet.</p>';
 }
 function unassigned(p,c){
  const matched=matching(p,c),used=new Set(Object.values(matched).map(x=>x.runId));
@@ -177,8 +180,9 @@ document.addEventListener('pointerdown',e=>{
 },{passive:true});
 document.addEventListener('change',e=>{if(e.target.id==='sxi-plan-select'){selectedPlanId=db.trainingPlans.find(p=>String(p.id)===e.target.value)?.id??null;safeRender();}});
 document.addEventListener('click',e=>{
+ const link=e.target.closest('[data-sxi-football-link]');if(link){openPlannerFootball(link.dataset.sxiFootballLink);return;}
  const btn=e.target.closest('#v8TrainingSchedule button[data-action]');if(!btn)return;
- const action=btn.dataset.action,p=db.trainingPlans.find(x=>x.id===btn.dataset.plan);if(action==='open'){if(Date.now()<suppressTapUntil)return;if(p&&(viewedWeeks.get(p.id)??config(p).week)!==config(p).week){alert('Return to current week to start a workout.');return;}if(p){const cfg=config(p);const t=entries(p,cfg).find(x=>String(x.id)===btn.dataset.dragTemplate);if(t&&['Soccer','Match'].includes(t.type)&&!(t.exercises||[]).length){const week=cfg.week,date=add(weekStart(cfg),days.indexOf(t.scheduledDay));if(completed(p,cfg,t)||matching(p,cfg)[t.id]||disposition(cfg,t))return;if(date>localDate(new Date())){alert('This session is scheduled for '+auDate(date)+'.');return;}window.sxiPreviewWorkout?.(Number(btn.dataset.index),{...t,day:t.scheduledDay},{week,date,override:!!cfg.overrides?.[week]?.[t.id],canComplete:()=>{const view={...config(p),week};const current=entries(p,view).find(x=>x.id===t.id);return !!current&&current.type===t.type&&current.scheduledDay===t.scheduledDay&&!completed(p,view,current)&&!matching(p,view)[t.id]&&!disposition(view,current);}});return;}if(t&&cfg.overrides?.[cfg.week]?.[t.id]){alert('Use session options to link an existing run.');return;}}if(Number(btn.dataset.index)<0)return;window.sxiPreviewWorkout?.(Number(btn.dataset.index));return;}if(!p)return;
+ const action=btn.dataset.action,p=db.trainingPlans.find(x=>x.id===btn.dataset.plan);if(action==='open'){if(Date.now()<suppressTapUntil)return;if(p){const cfg=config(p),view={...cfg,week:viewedWeeks.get(p.id)??cfg.week};const linked=matching(p,view)[btn.dataset.dragTemplate];if(linked?.footballId){openPlannerFootball(linked.footballId);return;}}if(p&&(viewedWeeks.get(p.id)??config(p).week)!==config(p).week){alert('Return to current week to start a workout.');return;}if(p){const cfg=config(p);const t=entries(p,cfg).find(x=>String(x.id)===btn.dataset.dragTemplate);if(t&&['Soccer','Match'].includes(t.type)&&!(t.exercises||[]).length){const week=cfg.week,date=add(weekStart(cfg),days.indexOf(t.scheduledDay));if(completed(p,cfg,t)||matching(p,cfg)[t.id]||disposition(cfg,t))return;if(date>localDate(new Date())){alert('This session is scheduled for '+auDate(date)+'.');return;}window.sxiPreviewWorkout?.(Number(btn.dataset.index),{...t,day:t.scheduledDay},{week,date,override:!!cfg.overrides?.[week]?.[t.id],canComplete:()=>{const view={...config(p),week};const current=entries(p,view).find(x=>x.id===t.id);return !!current&&current.type===t.type&&current.scheduledDay===t.scheduledDay&&!completed(p,view,current)&&!matching(p,view)[t.id]&&!disposition(view,current);}});return;}if(t&&cfg.overrides?.[cfg.week]?.[t.id]){alert('Use session options to link an existing run.');return;}}if(Number(btn.dataset.index)<0)return;window.sxiPreviewWorkout?.(Number(btn.dataset.index));return;}if(!p)return;
  const c=config(p);
  if(action==='options'||action==='undo'){
  const week=viewedWeeks.get(p.id)??c.week,view={...c,week};
