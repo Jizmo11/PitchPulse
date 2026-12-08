@@ -204,12 +204,18 @@ function updateSoccerFilters(){render();drawV5Dashboards();if(typeof refreshBrea
 let sxiShowAllRun=false,sxiShowAllFootball=false;
 function sxiSessionCards(kind,entries){
  const football=kind==='soccer',all=football?sxiShowAllFootball:sxiShowAllRun;
- const list=entries.slice().sort((a,b)=>String(b[football?'m':'r'].date||'').localeCompare(String(a[football?'m':'r'].date||'')));
+ const list=(football&&window.SXIFootballCombination?[...entries.filter(e=>!sxiProjectedFootballStats().some(m=>m.combined&&m.memberIds.includes(String(e.m.stravaId)))),...sxiProjectedFootballStats().filter(m=>m.combined).map(m=>({m,i:-1}))]:entries.slice()).sort((a,b)=>String(b[football?'m':'r'].date||'').localeCompare(String(a[football?'m':'r'].date||'')));
  const shown=all?list:list.slice(0,football?5:3);
  const cards=shown.map(entry=>{const item=football?entry.m:entry.r,index=entry.i,km=Number(item.km)||0;
  const meta=football?((Number(item.elapsedMin)||Number(item.min)||0).toFixed(0)+' min · '+(soccerKind(item)==='match'?'Match':'Training')):(km?pace((Number(item.min)||0)/km):'—')+' /km · '+(Number(item.min)||0).toFixed(0)+' min';
+ if(football&&item.combined)return '<button type="button" class="sxi-session-card" data-sxi-group="'+esc(item.id)+'" onclick="sxiSelectCombined(this.dataset.sxiGroup)"><small>'+esc(v81Date(item.date))+'</small><b>'+esc(item.name)+'</b><strong>'+km.toFixed(2)+' km</strong><small>'+item.recordingCount+' recordings · '+esc(meta)+'</small></button>';
  return '<button type="button" class="sxi-session-card" data-sxi-activity="'+(football?(soccerKind(item)==='match'?'football':'training'):'running')+'" onclick="v7SelectHistory(\''+kind+'\','+index+');sxiHighlightSession(\''+kind+'\','+index+')"><small>'+esc(v81Date(item.date))+'</small><b>'+esc(item.name||'Session')+'</b><strong>'+km.toFixed(2)+' km</strong><small>'+esc(meta)+'</small></button>';}).join('');
  return '<div class="sxi-session-grid">'+cards+'</div>'+(list.length>(football?5:3)?'<button class="secondary" onclick="sxiToggleSessions(\''+kind+'\')">'+(all?'Show less':'Show more ('+(list.length-(football?5:3))+')')+'</button>':'');
+}
+function sxiSelectCombined(id){
+ const item=sxiProjectedFootballStats().find(m=>m.combined&&m.id===id);if(!item)return;
+ sxi117Selected=item;v7Focus=null;
+ window.dispatchEvent(new CustomEvent('pitchpulse:soccer-selected',{detail:item}));
 }
 function sxiToggleSessions(kind){if(kind==='soccer')sxiShowAllFootball=!sxiShowAllFootball;else sxiShowAllRun=!sxiShowAllRun;render();}
 function sxiHighlightSession(kind,index){document.querySelectorAll('#'+(kind==='soccer'?'matchHistory':'runHistory')+' .sxi-session-card').forEach(b=>b.classList.toggle('sxi-active',b.getAttribute('onclick')?.includes(','+index+')')));}
