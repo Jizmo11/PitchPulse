@@ -35,3 +35,14 @@ test('group metadata survives JSON round trip',()=>{
  saveGroup(db,{ids:['1','2'],date,kind:'match'});
  assert.deepEqual(projectSessions(JSON.parse(JSON.stringify(db))),projectSessions(db));
 });
+
+const {recordingTimeline}=require('../football-combination.js');
+test('timeline sorts recordings and preserves gaps',()=>{
+ const timed=[{...matches[0],startDate:'2026-12-02T08:00:00Z'},{...matches[1],startDate:'2026-12-02T08:44:00Z'}];
+ const result=recordingTimeline(make({ids:['2','1']}),timed);
+ assert.equal(result.gapSeconds,120);
+ assert.equal(result.elapsedSeconds,5400);
+ assert.equal(result.segments[1].offset,2640);
+ assert.throws(()=>recordingTimeline(make(),matches));
+ assert.throws(()=>recordingTimeline(make(),[timed[0],{...timed[1],startDate:'2026-12-02T08:30:00Z'}]));
+});
