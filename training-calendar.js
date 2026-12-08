@@ -43,6 +43,11 @@ function freezePast(p,c){
 }
 window.sxiFreezeTrainingHistory=()=>{for(const p of db.trainingPlans||[])freezePast(p,config(p));persist();};
 const completed=(p,c,t)=>{const key=add(weekStart(c),days.indexOf(t.scheduledDay));return (db.trainingCompleted||[]).some(h=>String(h.templateId)===String(t.id)&&h.planId===p.id&&String(h.week)===String(c.week))|| (db.trainingCompleted||[]).some(h=>!h.templateId&&sameLegacy(h,t)&&h.day===t.scheduledDay&&String(h.week)===String(c.week)&&historicalRecords(p,c).includes(h))};
+// Planner completion requires explicit classification, not the legacy display fallback.
+function plannerFootballKind(m){
+ if(!m?.stravaId||typeof soccerStatsIncluded!=='function'||!soccerStatsIncluded(m))return null;
+ try{const kind=JSON.parse(localStorage.getItem('sxi_football_classifications_v1')||'{}')['strava:'+m.stravaId];return kind==='match'?'Match':kind==='training'?'Soccer':null;}catch{return null;}
+}
 function matching(p,c){
  const items=entries(p,c),start=weekStart(c),assigned=c.assignments[c.week]||{},out={};
  // Never assign one Strava recording to two scheduled workouts, including other weeks.
