@@ -1,0 +1,10 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {createGroup,removeGroup,groupForRecording,summarizeGroup}=require('../football-combination.js');
+const date='2026-12-02';
+const matches=[{stravaId:1,date,km:3.82,elapsedMin:42,top:28.4},{stravaId:2,date,km:4.16,elapsedMin:46,top:30.2}];
+const make=(extra={})=>createGroup({matches,ids:['1','2'],date,kind:'training',...extra});
+test('group and undo preserve source data',()=>{const before=JSON.stringify(matches),g=make();assert.equal(groupForRecording([g],2),g);assert.deepEqual(removeGroup([g],g.id),[]);assert.equal(JSON.stringify(matches),before);});
+test('reject duplicate, missing, overlapping and different-day members',()=>{for(const extra of [{ids:['1','1']},{ids:['1','3']},{groups:[make()]},{date:'2026-12-03'},{kind:'unknown'}])assert.throws(()=>make(extra));});
+test('aggregate elapsed metrics without averaging averages',()=>{const s=summarizeGroup(make(),matches);assert.ok(Math.abs(s.km-7.98)<1e-9);assert.equal(s.elapsedMin,88);assert.ok(Math.abs(s.elapsedAverage-7.98*60/88)<1e-9);assert.equal(s.top,30.2);});
+test('missing metrics and suspicious speeds are not fabricated',()=>{const s=summarizeGroup(make(),[matches[0],{...matches[1],km:null,top:55}]);assert.equal(s.km,null);assert.equal(s.elapsedAverage,null);assert.equal(s.top,null);assert.throws(()=>summarizeGroup(make(),[matches[0]]));});
