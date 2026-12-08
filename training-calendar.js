@@ -61,6 +61,23 @@ function matching(p,c){
   const options=available.filter(x=>!used.has(x.id)&&x.km+1e-8>=minimum&&diff(x.date,day)===0).sort((a,b)=>Math.abs(diff(a.date,day))-Math.abs(diff(b.date,day))||a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
   if(options.length){const x=options[0];out[t.id]={runId:x.id,date:x.date,km:x.km,auto:true};used.add(x.id);}
  }
+ const football=(Array.isArray(db.matches)?db.matches:[]).filter(m=>plannerFootballKind(m));
+ for(const t of items.filter(t=>['Soccer','Match'].includes(t.type)&&!disposition(c,t)&&!completed(p,c,t))){
+  const day=add(start,days.indexOf(t.scheduledDay));
+  if(day>localDate(new Date()))continue;
+  const candidates=football.filter(m=>localDate(m.date)===day&&plannerFootballKind(m)===t.type);
+  if(candidates.length!==1)continue;
+  let competing=0;
+  for(const plan of db.trainingPlans){
+   const cfg=config(plan),week=1+Math.floor(diff(day,cfg.start)/7);
+   if(week<1||week>cfg.weeks)continue;
+   const view={...cfg,week};
+   competing+=entries(plan,view).filter(x=>x.type===t.type&&add(weekStart(view),days.indexOf(x.scheduledDay))===day).length;
+  }
+  if(competing!==1)continue;
+  const m=candidates[0];
+  out[t.id]={footballId:String(m.stravaId),date:day,km:Number(m.km)||0,auto:true};
+ }
  return out;
 }
 const isRest=t=>/^(rest|recovery)$/i.test(String(t.type||''))||(!t.type&&/^(rest|recovery)( day)?$/i.test(String(t.name||'')));
