@@ -79,6 +79,24 @@ function segmentStreams(timeline,streamsById){
   return {id:segment.id,points};
  });
 }
-const api={createGroup,removeGroup,groupForRecording,summarizeGroup,savedGroups,saveGroup,undoGroup,projectSessions,recordingTimeline,segmentStreams};
+async function loadCombinedStreams(group,matches,load){
+ const timeline=recordingTimeline(group,matches);
+ const result={time:[],latlng:[],distance:[],velocity_smooth:[],segmentIds:[]};
+ let offset=0;
+ for(const segment of timeline.segments){
+  const st=await load(segment.id);
+  const t=st?.time,d=st?.distance,p=st?.latlng,v=st?.velocity_smooth;
+  if(!Array.isArray(t)||!Array.isArray(d)||!Array.isArray(p)||t.length<2||d.length!==t.length||p.length!==t.length)throw Error('Incomplete streams for recording '+segment.id);
+  const base=Number(d[0]);
+  for(let i=0;i<t.length;i++){
+   if(!Number.isFinite(t[i])||!Number.isFinite(d[i])||t[i]<0||t[i]>segment.duration||(i>0&&(t[i]<=t[i-1]||d[i]<d[i-1])))throw Error('Invalid timeline or distance stream for recording '+segment.id);
+   result.time.push(segment.offset+t[i]);result.distance.push(offset+d[i]-base);
+   result.latlng.push(p[i]);result.velocity_smooth.push(Number.isFinite(v?.[i])?v[i]:null);result.segmentIds.push(segment.id);
+  }
+  offset+=d.at(-1)-base;
+ }
+ return result;
+}
+const api={createGroup,removeGroup,groupForRecording,summarizeGroup,savedGroups,saveGroup,undoGroup,projectSessions,recordingTimeline,segmentStreams,loadCombinedStreams};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.SXIFootballCombination=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
