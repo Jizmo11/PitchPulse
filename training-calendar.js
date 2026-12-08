@@ -62,10 +62,12 @@ function matching(p,c){
   if(options.length){const x=options[0];out[t.id]={runId:x.id,date:x.date,km:x.km,auto:true};used.add(x.id);}
  }
  const football=(Array.isArray(db.matches)?db.matches:[]).filter(m=>plannerFootballKind(m));
+ const reservedFootball=new Set();for(const z of Object.values(settings()))for(const w of Object.values(z.assignments||{}))for(const v of Object.values(w))if(v.footballId)reservedFootball.add(String(v.footballId));
  for(const t of items.filter(t=>['Soccer','Match'].includes(t.type)&&!disposition(c,t)&&!completed(p,c,t))){
   const day=add(start,days.indexOf(t.scheduledDay));
   if(day>localDate(new Date()))continue;
-  const candidates=football.filter(m=>localDate(m.date)===day&&plannerFootballKind(m)===t.type);
+  const saved=assigned[t.id];if(saved?.footballId){const m=football.find(m=>String(m.stravaId)===String(saved.footballId)&&localDate(m.date)===day&&plannerFootballKind(m)===t.type);if(m)out[t.id]={...saved,date:day,km:Number(m.km)||0};continue;}
+  const candidates=football.filter(m=>localDate(m.date)===day&&plannerFootballKind(m)===t.type&&!reservedFootball.has(String(m.stravaId)));
   if(candidates.length!==1)continue;
   let competing=0;
   for(const plan of db.trainingPlans){
@@ -196,7 +198,7 @@ document.addEventListener('click',e=>{
  if(action==='undo'){apply('undo');return;}
  if(completed(p,view,t)&&!disposition(view,t)&&!isRest(t))return;
  const dialog=document.createElement('dialog');dialog.className='sxi-options-dialog';
- dialog.innerHTML=disposition(view,t)?'<h3>'+ (disposition(view,t)==='skip'?'Skipped':'Rest day')+'</h3><p>Replaces '+esc(t.name)+' · Week '+week+' only</p><button data-pick="undo">Undo</button><button data-pick="cancel">Cancel</button>':'<h3>'+esc(t.name)+'</h3><p>Week '+week+' only</p><button data-pick="swap">Swap session</button>'+(view.overrides?.[week]?.[t.id]?'<button data-pick="restore-type">Restore original session</button>':'')+''+(t.type==='Run'?'<button data-pick="link">Link existing Strava activity</button>':'')+(week<c.week&&!isRest(t)&&!matching(p,view)[t.id]?'<button data-pick="complete-history">Mark as completed</button>':'')+'<button data-pick="move">Reschedule workout</button><button data-pick="skip">Skip this week</button><button data-pick="cancel">Cancel</button>';
+ dialog.innerHTML=disposition(view,t)?'<h3>'+ (disposition(view,t)==='skip'?'Skipped':'Rest day')+'</h3><p>Replaces '+esc(t.name)+' · Week '+week+' only</p><button data-pick="undo">Undo</button><button data-pick="cancel">Cancel</button>':'<h3>'+esc(t.name)+'</h3><p>Week '+week+' only</p><button data-pick="swap">Swap session</button>'+(view.overrides?.[week]?.[t.id]?'<button data-pick="restore-type">Restore original session</button>':'')+''+(t.type==='Run'?'<button data-pick="link">Link existing Strava activity</button>':['Soccer','Match'].includes(t.type)?'<button data-pick="link-football">Link Strava activity</button>':'')+(week<c.week&&!isRest(t)&&!matching(p,view)[t.id]?'<button data-pick="complete-history">Mark as completed</button>':'')+'<button data-pick="move">Reschedule workout</button><button data-pick="skip">Skip this week</button><button data-pick="cancel">Cancel</button>';
  document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});
  dialog.addEventListener('click',ev=>{const pick=ev.target.closest('button')?.dataset.pick;if(!pick)return;if(pick==='swap'){
  if(completed(p,view,t)||matching(p,view)[t.id]||disposition(view,t))return;
@@ -222,6 +224,13 @@ document.addEventListener('click',e=>{
  if(!name||!Number.isFinite(km)||km<=0)return;
  c.overrides ||= {};c.overrides[week] ||= {};c.overrides[week][t.id]={type:'Run',name,km};
  persist();safeRender();dialog.close();return;
+ }if(pick==='link-football'||pick==='save-football-link'){
+ const date=add(weekStart(view),days.indexOf(t.scheduledDay)),used=new Set();
+ for(const plan of db.trainingPlans){const cfg=config(plan);for(let w=1;w<=cfg.weeks;w++){for(const [id,m] of Object.entries(matching(plan,{...cfg,week:w})))if(m.footballId&&!(plan.id===p.id&&w===week&&id===String(t.id)))used.add(String(m.footballId));for(const [id,m] of Object.entries(cfg.assignments[w]||{}))if(m.footballId&&!(plan.id===p.id&&w===week&&id===String(t.id)))used.add(String(m.footballId));}}
+ const candidates=db.matches.filter(m=>plannerFootballKind(m)===t.type&&localDate(m.date)===date&&!used.has(String(m.stravaId)));
+ if(pick==='link-football'){dialog.innerHTML='<h3>Link Strava activity</h3>'+(candidates.length?candidates.map(m=>'<button data-pick="save-football-link" data-id="'+esc(m.stravaId)+'">'+esc(m.name)+' · '+km2(m.km)+' km</button>').join(''):'<p>No eligible recordings. Check classification in Football.</p>')+'<button data-pick="cancel">Cancel</button>';return;}
+ const m=candidates.find(m=>String(m.stravaId)===ev.target.closest('button').dataset.id);if(!m||completed(p,view,t)||disposition(view,t))return;
+ c.assignments[week] ||= {};c.assignments[week][t.id]={footballId:String(m.stravaId),date,km:Number(m.km)||0};persist();safeRender();dialog.close();return;
  }if(pick==='link'){
  const date=add(weekStart(view),days.indexOf(t.scheduledDay));
  const used=new Set();for(const plan of db.trainingPlans||[]){const cfg=config(plan);for(let w=1;w<=cfg.weeks;w++)for(const m of Object.values(matching(plan,{...cfg,week:w})))used.add(m.runId);for(const a of Object.values(cfg.assignments||{}))for(const m of Object.values(a))if(m.runId)used.add(m.runId);}
