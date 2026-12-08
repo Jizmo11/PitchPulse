@@ -168,9 +168,12 @@ document.addEventListener('click',e=>{
  if(action==='undo'){apply('undo');return;}
  if(completed(p,view,t)&&!disposition(view,t)&&!isRest(t))return;
  const dialog=document.createElement('dialog');dialog.className='sxi-options-dialog';
- dialog.innerHTML=disposition(view,t)?'<h3>'+ (disposition(view,t)==='skip'?'Skipped':'Rest day')+'</h3><p>Replaces '+esc(t.name)+' · Week '+week+' only</p><button data-pick="undo">Undo</button><button data-pick="cancel">Cancel</button>':'<h3>'+esc(t.name)+'</h3><p>Week '+week+' only</p><button data-pick="change"><span class="sxi-option-icon" data-type="Run">'+sxiPlanIcon('Run')+'</span>Change workout to Run</button><button data-pick="football-training"><span class="sxi-option-icon" data-type="Soccer">'+sxiPlanIcon('Soccer')+'</span>Swap to Club Training</button><button data-pick="football-match"><span class="sxi-option-icon" data-type="Match">'+sxiPlanIcon('Match')+'</span>Replace with game day</button>'+(view.overrides?.[week]?.[t.id]?'<button data-pick="restore-type">Restore original session</button>':'')+''+(t.type==='Run'?'<button data-pick="link">Link existing Strava activity</button>':'')+(week<c.week&&!isRest(t)&&!matching(p,view)[t.id]?'<button data-pick="complete-history">Mark as completed</button>':'')+'<button data-pick="move">Reschedule workout</button><button data-pick="recovery"><span class="sxi-option-icon" data-type="Rest">'+sxiPlanIcon('Rest')+'</span>Replace with rest day</button><button data-pick="skip">Skip this week</button><button data-pick="cancel">Cancel</button>';
+ dialog.innerHTML=disposition(view,t)?'<h3>'+ (disposition(view,t)==='skip'?'Skipped':'Rest day')+'</h3><p>Replaces '+esc(t.name)+' · Week '+week+' only</p><button data-pick="undo">Undo</button><button data-pick="cancel">Cancel</button>':'<h3>'+esc(t.name)+'</h3><p>Week '+week+' only</p><button data-pick="swap">Swap session</button>'+(view.overrides?.[week]?.[t.id]?'<button data-pick="restore-type">Restore original session</button>':'')+''+(t.type==='Run'?'<button data-pick="link">Link existing Strava activity</button>':'')+(week<c.week&&!isRest(t)&&!matching(p,view)[t.id]?'<button data-pick="complete-history">Mark as completed</button>':'')+'<button data-pick="move">Reschedule workout</button><button data-pick="skip">Skip this week</button><button data-pick="cancel">Cancel</button>';
  document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});
- dialog.addEventListener('click',ev=>{const pick=ev.target.closest('button')?.dataset.pick;if(!pick)return;if(pick==='complete-history'){
+ dialog.addEventListener('click',ev=>{const pick=ev.target.closest('button')?.dataset.pick;if(!pick)return;if(pick==='swap'){
+ if(completed(p,view,t)||matching(p,view)[t.id]||disposition(view,t))return;
+ dialog.innerHTML='<h3>Swap session</h3><p>Week '+week+' only</p>'+[['change','Run','Run'],['football-training','Soccer','Club Training'],['football-match','Match','Match'],['recovery','Rest','Rest']].map(([pick,type,label])=>'<button data-pick="'+pick+'"><span class="sxi-option-icon" data-type="'+type+'">'+sxiPlanIcon(type)+'</span>'+label+'</button>').join('')+'<button data-pick="cancel">Cancel</button>';return;
+ }if(pick==='complete-history'){
  if(week>=c.week||completed(p,view,t)||matching(p,view)[t.id]||disposition(view,t))return;
  if(!confirm('Confirm this workout was actually completed? No exercise results will be invented.'))return;
  db.trainingCompleted ||= [];db.trainingCompleted.push({planId:p.id,templateId:t.id,week,date:add(weekStart(view),days.indexOf(t.scheduledDay)),day:t.scheduledDay,name:t.name,type:t.type,manual:true});persist();safeRender();dialog.close();return;
@@ -178,10 +181,10 @@ document.addEventListener('click',e=>{
  if(completed(p,view,t)||matching(p,view)[t.id]||disposition(view,t))return;
  c.overrides ||= {};c.overrides[week] ||= {};
  if(pick==='restore-type')delete c.overrides[week][t.id];
- else c.overrides[week][t.id]={type:pick==='football-match'?'Match':'Soccer',name:pick==='football-match'?'Game day':'Club Training',km:'',target:'',exercises:[]};
+ else c.overrides[week][t.id]={type:pick==='football-match'?'Match':'Soccer',name:pick==='football-match'?'Match':'Club Training',km:'',target:'',exercises:[]};
  persist();safeRender();dialog.close();return;
  }if(pick==='change'){
- dialog.innerHTML='<h3>Change to Run · Week '+week+'</h3><label>Workout name <input id="sxi-run-name" value="Run"></label><label>Planned distance (km) <input id="sxi-run-km" type="number" min="0.1" step="0.1" value="'+esc(Number(t.km)||5)+'"></label><button data-pick="save-run">Save this week only</button><button data-pick="cancel">Cancel</button>';return;
+ dialog.innerHTML='<h3>Swap to Run · Week '+week+'</h3><label>Workout name <input id="sxi-run-name" value="Run"></label><label>Planned distance (km) <input id="sxi-run-km" type="number" min="0.1" step="0.1" value="'+esc(Number(t.km)||5)+'"></label><button data-pick="save-run">Save this week only</button><button data-pick="cancel">Cancel</button>';return;
  }if(pick==='save-run'){
  const km=Number(dialog.querySelector('#sxi-run-km').value),name=dialog.querySelector('#sxi-run-name').value.trim();
  if(!name||!Number.isFinite(km)||km<=0)return;
