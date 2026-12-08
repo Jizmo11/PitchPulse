@@ -25,6 +25,20 @@ function summarizeGroup(group,matches){
  const top=members.every(m=>valid(m.top)&&Number(m.top)<50)?Math.max(...members.map(m=>Number(m.top))):null;
  return {id:group.id,date:group.date,kind:group.kind,memberIds:group.memberIds.slice(),km,elapsedMin,elapsedAverage,top,recordingCount:members.length};
 }
-const api={createGroup,removeGroup,groupForRecording,summarizeGroup};
+// Store metadata in the existing backup-compatible database, not in source activities.
+function savedGroups(database){return Array.isArray(database.footballRecordingGroups)?database.footballRecordingGroups:[];}
+function saveGroup(database,selection){
+ const groups=savedGroups(database);
+ const group=createGroup({...selection,matches:database.matches||[],groups});
+ database.footballRecordingGroups=[...groups,group];
+ return group;
+}
+function undoGroup(database,groupId){
+ const groups=savedGroups(database);
+ if(!groups.some(g=>g.id===groupId))return false;
+ database.footballRecordingGroups=removeGroup(groups,groupId);
+ return true;
+}
+const api={createGroup,removeGroup,groupForRecording,summarizeGroup,savedGroups,saveGroup,undoGroup};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.SXIFootballCombination=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
