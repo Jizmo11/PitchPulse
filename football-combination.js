@@ -39,6 +39,21 @@ function undoGroup(database,groupId){
  database.footballRecordingGroups=removeGroup(groups,groupId);
  return true;
 }
-const api={createGroup,removeGroup,groupForRecording,summarizeGroup,savedGroups,saveGroup,undoGroup};
+// Read-only projection for consumers of session totals. Incomplete or partially
+// excluded groups fall back to their visible original recordings.
+function projectSessions(database,include=()=>true){
+ const originals=(database.matches||[]).filter(include);
+ const consumed=new Set(),combined=[];
+ for(const group of savedGroups(database)){
+  if(!Array.isArray(group.memberIds)||group.memberIds.length<2||new Set(group.memberIds).size!==group.memberIds.length)continue;
+  if(group.memberIds.some(x=>consumed.has(x)||!originals.some(m=>id(m)===x)))continue;
+  const summary=summarizeGroup(group,originals);
+  if(summary.km===null)continue;
+  combined.push({...summary,combined:true,name:group.kind==='match'?'Combined Match':'Combined Club Training'});
+  group.memberIds.forEach(x=>consumed.add(x));
+ }
+ return [...originals.filter(m=>!consumed.has(id(m))),...combined];
+}
+const api={createGroup,removeGroup,groupForRecording,summarizeGroup,savedGroups,saveGroup,undoGroup,projectSessions};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.SXIFootballCombination=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
