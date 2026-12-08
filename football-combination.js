@@ -49,7 +49,7 @@ function projectSessions(database,include=()=>true){
   if(group.memberIds.some(x=>consumed.has(x)||!originals.some(m=>id(m)===x)))continue;
   const summary=summarizeGroup(group,originals);
   if(summary.km===null)continue;
-  combined.push({...summary,combined:true,name:group.kind==='match'?'Combined Match':'Combined Club Training'});
+  combined.push({...summary,halfBounds:group.halfBounds,halfBreakdown:group.halfBreakdown,combined:true,name:group.kind==='match'?'Combined Match':'Combined Club Training'});
   group.memberIds.forEach(x=>consumed.add(x));
  }
  return [...originals.filter(m=>!consumed.has(id(m))),...combined];
