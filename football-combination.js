@@ -14,6 +14,17 @@ function createGroup({matches=[],groups=[],ids=[],kind,date}={}){
 }
 function removeGroup(groups,groupId){return groups.filter(g=>g.id!==groupId);}
 function groupForRecording(groups,recordingId){return groups.find(g=>g.memberIds.includes(String(recordingId)))||null;}
-const api={createGroup,removeGroup,groupForRecording};
+function summarizeGroup(group,matches){
+ const members=group.memberIds.map(x=>matches.find(m=>id(m)===x));
+ if(members.some(m=>!m))throw Error('A source recording is missing.');
+ const valid=n=>n!==null&&n!==undefined&&n!==''&&Number.isFinite(Number(n))&&Number(n)>=0;
+ const sum=key=>members.every(m=>valid(m[key]))?members.reduce((n,m)=>n+Number(m[key]),0):null;
+ const km=sum('km'),elapsedMin=sum('elapsedMin');
+ // Elapsed-time average, not moving speed. Match trimming is a separate calculation.
+ const elapsedAverage=km!==null&&elapsedMin>0?km*60/elapsedMin:null;
+ const top=members.every(m=>valid(m.top)&&Number(m.top)<50)?Math.max(...members.map(m=>Number(m.top))):null;
+ return {id:group.id,date:group.date,kind:group.kind,memberIds:group.memberIds.slice(),km,elapsedMin,elapsedAverage,top,recordingCount:members.length};
+}
+const api={createGroup,removeGroup,groupForRecording,summarizeGroup};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.SXIFootballCombination=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
