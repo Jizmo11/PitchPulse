@@ -67,6 +67,8 @@ function matching(p,c){
   const day=add(start,days.indexOf(t.scheduledDay));
   if(day>localDate(new Date()))continue;
   const saved=assigned[t.id];if(saved?.footballId){const m=football.find(m=>String(m.stravaId)===String(saved.footballId)&&localDate(m.date)===day&&plannerFootballKind(m)===t.type);if(m)out[t.id]={...saved,date:day,km:Number(m.km)||0};continue;}
+  const recordings=(db.matches||[]).filter(m=>m.stravaId&&soccerStatsIncluded(m)&&localDate(m.date)===day);
+  if(recordings.length!==1)continue;
   const candidates=football.filter(m=>localDate(m.date)===day&&plannerFootballKind(m)===t.type&&!reservedFootball.has(String(m.stravaId)));
   if(candidates.length!==1)continue;
   let competing=0;
@@ -74,7 +76,7 @@ function matching(p,c){
    const cfg=config(plan),week=1+Math.floor(diff(day,cfg.start)/7);
    if(week<1||week>cfg.weeks)continue;
    const view={...cfg,week};
-   competing+=entries(plan,view).filter(x=>x.type===t.type&&add(weekStart(view),days.indexOf(x.scheduledDay))===day).length;
+   competing+=entries(plan,view).filter(x=>['Soccer','Match'].includes(x.type)&&!disposition(view,x)&&add(weekStart(view),days.indexOf(x.scheduledDay))===day).length;
   }
   if(competing!==1)continue;
   const m=candidates[0];
