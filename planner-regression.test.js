@@ -1,0 +1,13 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {reconcile}=require('./planner-fixture-import.js');
+const {mountBarker2027}=require('./season-presets.js');
+const team='Mount Barker United',plan='plan1';
+const fixture={id:'fixture123',date:'2027-04-03',home:team,away:'Opponent',kickoff:'15:00'};
+const manual={id:'manual',planId:plan,type:'Match',matchType:'Friendly',name:'Friendly'};
+const run=(templates,fixtures)=>reconcile(templates,{fixtures},plan,team);
+test('imports fixture once and preserves manual session',()=>{const r=run([manual],[fixture,fixture]);assert.equal(r.added,1);assert.equal(r.skipped,1);assert.deepEqual(r.templates[0],manual);assert.equal(r.templates[1].day,'Saturday');assert.equal(r.templates[1].homeAway,'Home');});
+test('reimport is idempotent',()=>{const a=run([], [fixture]);const b=run(a.templates,[fixture]);assert.equal(b.unchanged,1);assert.equal(b.templates.length,1);});
+test('updates existing fixture without losing custom fields',()=>{const a=run([], [fixture]);a.templates[0].notes='Keep';const b=run(a.templates,[{...fixture,date:'2027-04-04',kickoff:'14:00'}]);assert.equal(b.updated,1);assert.equal(b.templates[0].notes,'Keep');assert.equal(b.templates[0].day,'Sunday');assert.equal(b.templates[0].id,a.templates[0].id);});
+test('skips unrelated teams and invalid identifiers',()=>{const r=run([], [{...fixture,home:'Other'},{...fixture,id:'!'}]);assert.equal(r.skipped,2);assert.equal(r.templates.length,0);});
+test('season preset has five dated friendlies and Wednesday training',()=>{const p=mountBarker2027();assert.equal(p.start,'2027-01-11');assert.equal(p.sessions.filter(s=>s.type==='Match').length,5);assert.equal(p.sessions[0].day,'Wednesday');assert.equal(p.sessions[0].startDate,'2027-01-13');assert.equal(p.sessions[0].kickoff,'18:30');assert.ok(p.sessions.filter(s=>s.type==='Match').every(s=>s.recurring===false));});
