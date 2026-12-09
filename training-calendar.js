@@ -23,7 +23,7 @@ const sameLegacy=(h,t)=>legacyName(h.name)===legacyName(t.name)&&(!h.type||!t.ty
 const historicalRecords=(p,c)=> (db.trainingCompleted||[]).filter(h=>String(h.week)===String(c.week)&&(h.planId===p.id||(!h.planId&&(db.trainingPlans||[]).filter(plan=>templates(plan).some(t=>sameLegacy(h,t))).length===1&&templates(p).some(t=>sameLegacy(h,t))&&diff(h.date,weekStart(c))>=0&&diff(h.date,weekStart(c))<=6)));
 function entries(p,c){
  const base=c.snapshots?.[c.week]||templates(p);
- const items=base.filter(t=>t.type!=='Match'||!t.matchDate||(t.matchDate>=weekStart(c)&&t.matchDate<=add(weekStart(c),6))).filter(t=>!t.seasonRange||(add(weekStart(c),days.indexOf(effectiveDay(t,c)))>=t.seasonRange.start&&add(weekStart(c),days.indexOf(effectiveDay(t,c)))<=t.seasonRange.end)).map(t=>({...t,scheduledDay:t.type==='Match'&&t.matchDate?days[diff(t.matchDate,weekStart(c))]:effectiveDay(t,c)}));
+ const items=base.filter(t=>t.type!=='Match'||!t.matchDate||(t.matchDate>=weekStart(c)&&t.matchDate<=add(weekStart(c),6))).filter(t=>{const date=add(weekStart(c),days.indexOf(effectiveDay(t,c)));return (!t.startDate||date>=t.startDate)&&(!t.endDate||date<=t.endDate);}).filter(t=>!t.seasonRange||(add(weekStart(c),days.indexOf(effectiveDay(t,c)))>=t.seasonRange.start&&add(weekStart(c),days.indexOf(effectiveDay(t,c)))<=t.seasonRange.end)).map(t=>({...t,scheduledDay:t.type==='Match'&&t.matchDate?days[diff(t.matchDate,weekStart(c))]:effectiveDay(t,c)}));
  for(const h of historicalRecords(p,c)){
   if(!days.includes(h.day)||!h.name)continue;
   const i=items.findIndex(t=>h.templateId?t.id===h.templateId:sameLegacy(h,t)&&t.scheduledDay===h.day);
