@@ -545,6 +545,18 @@ function v81AddToPlan(id){if(!db.trainingPlans.some(p=>p.id===id))return;v8Start
 function v81RenamePlan(id){const p=db.trainingPlans.find(p=>p.id===id);if(!p)return;const name=prompt('Training plan name',p.name);if(name===null)return;if(!name.trim())return alert('Enter a plan name.');p.name=name.trim();save();}
 function v81DeletePlan(id){const p=db.trainingPlans.find(p=>p.id===id);if(!p)return;if(!confirm(`Delete the plan "${p.name}" and its scheduled sessions? Completed history will remain.`))return;db.trainingPlans=db.trainingPlans.filter(x=>x.id!==id);db.trainingTemplates=db.trainingTemplates.filter(x=>x.planId!==id);save();}
 
+// Independent weekly builder drafts; UI integration follows.
+const sxiWeeklyDrafts = (() => {
+ let sessions=[], nextId=0;
+ const clone=value=>JSON.parse(JSON.stringify(value));
+ return {
+  reset(){sessions=[];nextId=0;},
+  list(day){return clone(day?sessions.filter(s=>s.day===day):sessions);},
+  put(session){if(!['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].includes(session.day))throw new Error('Invalid session day');const draft=clone(session);draft.draftId=draft.draftId||'draft-'+(++nextId);const i=sessions.findIndex(s=>s.draftId===draft.draftId);if(i<0)sessions.push(draft);else sessions[i]=draft;return draft.draftId;},
+  remove(id){sessions=sessions.filter(s=>s.draftId!==id);},
+  get(id){const session=sessions.find(s=>s.draftId===id);return session?clone(session):null;}
+ };
+})();
 function v8StartNew(planId=null){v81TargetPlan=planId; $('v81PlanField').classList.toggle('hidden',!!planId);$('v81PlanName').value='';const monday=new Date();monday.setDate(monday.getDate()-((monday.getDay()+6)%7));$('sxiNewPlanStart').value=monday.getFullYear()+'-'+String(monday.getMonth()+1).padStart(2,'0')+'-'+String(monday.getDate()).padStart(2,'0');$('sxiNewPlanWeeks').value='12';v8Editing=null;v8DraftExercises=[];$('v8EditorTitle').textContent='Add session';$('v8Day').value='Monday';$('v8Type').value='Strength';$('v8Name').value='';$('v8Km').value='';$('v8Target').value='';$('v8Notes').value='';$('v8Editor').classList.remove('hidden');v8TypeChanged();$('v8Editor').scrollIntoView({behavior:'smooth',block:'start'});}
 function v8Edit(i){const t=db.trainingTemplates[i];if(!t)return;v81TargetPlan=t.planId;$('v81PlanField').classList.add('hidden');v8Editing=t.id;v8DraftExercises=JSON.parse(JSON.stringify(t.exercises||[]));$('v8EditorTitle').textContent='Edit session';$('v8Day').value=t.day;$('v8Type').value=t.type;$('v8Name').value=t.name;$('v8Km').value=t.km||'';$('v8Target').value=t.target||'';$('v8Notes').value=t.notes||'';$('v8Editor').classList.remove('hidden');v8TypeChanged();$('v8Editor').scrollIntoView({behavior:'smooth',block:'start'});}
 function v8SyncSessionCards(){for(const id of ['v8Day','v8Type']){const select=$(id);let group=$(id+'Cards');if(!group){group=document.createElement('div');group.id=id+'Cards';group.className='sxi-session-builder-cards';group.setAttribute('role','group');group.setAttribute('aria-label',id==='v8Day'?'Day':'Session type');select.after(group);select.hidden=true;for(const option of select.options){const button=document.createElement('button');button.type='button';button.className='secondary sxi-choice';button.dataset.value=option.value;button.textContent=id==='v8Day'?option.text.slice(0,3):option.text;button.setAttribute('aria-label',option.text);button.addEventListener('click',()=>{select.value=option.value;v8TypeChanged();});group.append(button);}}for(const button of group.children)button.setAttribute('aria-pressed',String(button.dataset.value===select.value));}}
