@@ -548,8 +548,8 @@ let v81TargetPlan=null;
 function v81Date(value){const m=String(value||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?`${m[3]}/${m[2]}/${m[1]}`:String(value||'—');}
 function v81ToggleManual(kind){const el=$(kind==='run'?'v81RunManual':'v81SoccerManual');el.open=!el.open;if(el.open)el.scrollIntoView({behavior:'smooth',block:'start'});}
 function v81AddToPlan(id){if(!db.trainingPlans.some(p=>p.id===id))return;v8StartNew(id);}
-function v81RenamePlan(id){const p=db.trainingPlans.find(p=>p.id===id);if(!p)return;const name=prompt('Training plan name',p.name);if(name===null)return;if(!name.trim())return alert('Enter a plan name.');p.name=name.trim();save();}
-function v81DeletePlan(id){const p=db.trainingPlans.find(p=>p.id===id);if(!p)return;if(!confirm(`Delete the plan "${p.name}" and its scheduled sessions? Completed history will remain.`))return;db.trainingPlans=db.trainingPlans.filter(x=>x.id!==id);db.trainingTemplates=db.trainingTemplates.filter(x=>x.planId!==id);save();}
+async function v81RenamePlan(id){const p=db.trainingPlans.find(p=>p.id===id);if(!p)return;const name=await window.SXIDialog.open({title:'Rename plan',label:'Plan name',input:p.name,confirmLabel:'Save name'});if(name===null)return;if(!name.trim()){window.SXIDialog.notify('Enter a plan name.');return;}if(!db.trainingPlans.includes(p))return;p.name=name.trim();save();window.SXIDialog.notify('Plan renamed');}
+async function v81DeletePlan(id){const p=db.trainingPlans.find(p=>p.id===id);if(!p)return;if(!await window.SXIDialog.open({title:'Delete training plan?',message:'Delete '+p.name+' and its scheduled sessions? Completed history will remain.',confirmLabel:'Delete plan',danger:true}))return;db.trainingPlans=db.trainingPlans.filter(x=>x.id!==id);db.trainingTemplates=db.trainingTemplates.filter(x=>x.planId!==id);save();window.SXIDialog.notify('Plan deleted');}
 
 // Independent weekly builder drafts; UI integration follows.
 const sxiWeeklyDrafts = (() => {
