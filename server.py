@@ -158,6 +158,13 @@ def backup_script():
     return send_from_directory(ROOT, 'backup.js', mimetype='application/javascript')
 
 
+@app.get('/season-presets.js')
+@app.get('/sxi-dialog.js')
+@app.get('/planner-fixture-import.js')
+def planner_support_script():
+    return send_from_directory(ROOT, request.path.lstrip('/'), mimetype='application/javascript')
+
+
 @app.get('/sw.js')
 def worker():
     return send_from_directory(ROOT, 'sw.js', mimetype='application/javascript')
