@@ -164,14 +164,15 @@ function unassigned(p,c){
  const s=settings();for(const z of Object.values(s))for(const w of Object.values(z.assignments||{}))for(const a of Object.values(w))if(a.runId)used.add(a.runId);
  return runs().filter(x=>!used.has(x.id)&&Math.abs(diff(x.date,weekStart(c)))<=8&&diff(x.date,weekStart(c))>=-1);
 }
-function assign(p,c){
- const rr=unassigned(p,c);if(!rr.length){alert('No unmatched Strava runs near this training week.');return;}
+async function assign(p,c){
+ const originalWeek=c.week;
+ const rr=unassigned(p,c);if(!rr.length){SXIDialog.notify('No unmatched Strava runs near this training week.');return;}
  const text=rr.map((x,i)=>(i+1)+'. '+x.date+' · '+x.km+' km').join('\n');
- const n=Number(prompt('Choose an unmatched run:\n'+text));if(!Number.isInteger(n)||n<1||n>rr.length)return;
+ const n=Number(await SXIDialog.open({title:'Choose unmatched run',message:text,label:'Run number',input:'',confirmLabel:'Continue'}));if(!Number.isInteger(n)||n<1||n>rr.length)return;
  const x=rr[n-1],items=entries(p,c),targets=items.filter(t=>t.type==='Run'&&!disposition(c,t)&&!completed(p,c,t)&&!matching(p,c)[t.id]&&x.km+1e-8>=Number(t.km||0));
  const options=['Leave unassigned',...targets.map(t=>'Complete '+t.scheduledDay+' · '+t.name),...days.filter(d=>!items.some(t=>t.scheduledDay===d)).map(d=>'Extra recovery run on '+d)];
- const pick=Number(prompt('Assign '+x.km+' km run:\n'+options.map((s,i)=>i+'. '+s).join('\n')));
- if(!Number.isInteger(pick)||pick<1||pick>=options.length)return;
+ const pick=Number(await SXIDialog.open({title:'Assign '+x.km+' km run',message:options.map((s,i)=>i+'. '+s).join('\n'),label:'Option number',input:'',confirmLabel:'Assign run'}));
+ if(!Number.isInteger(pick)||pick<1||pick>=options.length||c.week!==originalWeek||!unassigned(p,c).some(run=>run.id===x.id))return;
  c.assignments[c.week] ||= {};
  if(pick<=targets.length){const t=targets[pick-1];c.assignments[c.week][t.id]={runId:x.id,date:x.date,km:x.km};}
  else{const day=days.filter(d=>!items.some(t=>t.scheduledDay===d))[pick-targets.length-1];c.assignments[c.week]['extra-'+x.id]={runId:x.id,date:x.date,km:x.km,extraDay:day};}
@@ -196,7 +197,7 @@ document.addEventListener('change',e=>{if(e.target.id==='sxi-plan-select'){selec
 document.addEventListener('click',e=>{
  const link=e.target.closest('[data-sxi-football-link]');if(link){openPlannerFootball(link.dataset.sxiFootballLink);return;}
  const btn=e.target.closest('#v8TrainingSchedule button[data-action]');if(!btn)return;
- const action=btn.dataset.action,p=db.trainingPlans.find(x=>x.id===btn.dataset.plan);if(action==='open'){if(Date.now()<suppressTapUntil)return;if(p){const cfg=config(p),view={...cfg,week:viewedWeeks.get(p.id)??cfg.week};const linked=matching(p,view)[btn.dataset.dragTemplate];if(linked?.footballId){openPlannerFootball(linked.footballId);return;}}if(p&&(viewedWeeks.get(p.id)??config(p).week)!==config(p).week){alert('Return to current week to start a workout.');return;}if(p){const cfg=config(p);const t=entries(p,cfg).find(x=>String(x.id)===btn.dataset.dragTemplate);if(t&&['Soccer','Match'].includes(t.type)&&!(t.exercises||[]).length){const week=cfg.week,date=add(weekStart(cfg),days.indexOf(t.scheduledDay));if(completed(p,cfg,t)||matching(p,cfg)[t.id]||disposition(cfg,t))return;if(date>localDate(new Date())){alert('This session is scheduled for '+auDate(date)+'.');return;}window.sxiPreviewWorkout?.(Number(btn.dataset.index),{...t,day:t.scheduledDay},{week,date,override:!!cfg.overrides?.[week]?.[t.id],canComplete:()=>{const view={...config(p),week};const current=entries(p,view).find(x=>x.id===t.id);return !!current&&current.type===t.type&&current.scheduledDay===t.scheduledDay&&!completed(p,view,current)&&!matching(p,view)[t.id]&&!disposition(view,current);}});return;}if(t&&cfg.overrides?.[cfg.week]?.[t.id]){alert('Use session options to link an existing run.');return;}}if(Number(btn.dataset.index)<0)return;window.sxiPreviewWorkout?.(Number(btn.dataset.index));return;}if(!p)return;
+ const action=btn.dataset.action,p=db.trainingPlans.find(x=>x.id===btn.dataset.plan);if(action==='open'){if(Date.now()<suppressTapUntil)return;if(p){const cfg=config(p),view={...cfg,week:viewedWeeks.get(p.id)??cfg.week};const linked=matching(p,view)[btn.dataset.dragTemplate];if(linked?.footballId){openPlannerFootball(linked.footballId);return;}}if(p&&(viewedWeeks.get(p.id)??config(p).week)!==config(p).week){SXIDialog.notify('Return to current week to start a workout.');return;}if(p){const cfg=config(p);const t=entries(p,cfg).find(x=>String(x.id)===btn.dataset.dragTemplate);if(t&&['Soccer','Match'].includes(t.type)&&!(t.exercises||[]).length){const week=cfg.week,date=add(weekStart(cfg),days.indexOf(t.scheduledDay));if(completed(p,cfg,t)||matching(p,cfg)[t.id]||disposition(cfg,t))return;if(date>localDate(new Date())){SXIDialog.notify('This session is scheduled for '+auDate(date)+'.');return;}window.sxiPreviewWorkout?.(Number(btn.dataset.index),{...t,day:t.scheduledDay},{week,date,override:!!cfg.overrides?.[week]?.[t.id],canComplete:()=>{const view={...config(p),week};const current=entries(p,view).find(x=>x.id===t.id);return !!current&&current.type===t.type&&current.scheduledDay===t.scheduledDay&&!completed(p,view,current)&&!matching(p,view)[t.id]&&!disposition(view,current);}});return;}if(t&&cfg.overrides?.[cfg.week]?.[t.id]){SXIDialog.notify('Use session options to link an existing run.');return;}}if(Number(btn.dataset.index)<0)return;window.sxiPreviewWorkout?.(Number(btn.dataset.index));return;}if(!p)return;
  if(action==='select-day'){const cfg=config(p),week=viewedWeeks.get(p.id)??cfg.week;sxiSelectedDays.set(String(p.id)+':'+week,Number(btn.dataset.day));render();return;}
  if(action==='select-plan'){selectedPlanId=p.id;safeRender();return;}
  const c=config(p);
@@ -214,12 +215,12 @@ document.addEventListener('click',e=>{
  const dialog=document.createElement('dialog');dialog.className='sxi-options-dialog';
  dialog.innerHTML=disposition(view,t)?'<h3>'+ (disposition(view,t)==='skip'?'Skipped':'Rest day')+'</h3><p>Replaces '+esc(t.name)+' · Week '+week+' only</p><button data-pick="undo">Undo</button><button data-pick="cancel">Cancel</button>':'<h3>'+esc(t.name)+'</h3><button data-pick="swap">Swap session</button>'+(view.overrides?.[week]?.[t.id]?'<button data-pick="restore-type">Restore original session</button>':'')+''+(t.type==='Run'?'<button data-pick="link">Link existing Strava activity</button>':['Soccer','Match'].includes(t.type)?'<button data-pick="link-football">Link Strava activity</button>':'')+(week<c.week&&!isRest(t)&&!matching(p,view)[t.id]?'<button data-pick="complete-history">Mark as completed</button>':'')+'<button data-pick="move">Reschedule workout</button><button data-pick="skip">Skip this week</button><button data-pick="cancel">Cancel</button>';
  document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});
- dialog.addEventListener('click',ev=>{const pick=ev.target.closest('button')?.dataset.pick;if(!pick)return;if(pick==='swap'){
+ dialog.addEventListener('click',async ev=>{const pick=ev.target.closest('button')?.dataset.pick;if(!pick)return;if(pick==='swap'){
  if(completed(p,view,t)||matching(p,view)[t.id]||disposition(view,t))return;
  dialog.innerHTML='<h3>Swap session</h3><p>Week '+week+' only</p>'+[['change','Run','Run'],['football-training','Soccer','Club Training'],['football-match','Match','Match'],['recovery','Rest','Rest']].map(([pick,type,label])=>'<button data-pick="'+pick+'"><span class="sxi-option-icon" data-type="'+type+'">'+sxiPlanIcon(type)+'</span>'+label+'</button>').join('')+'<button data-pick="cancel">Cancel</button>';return;
  }if(pick==='complete-history'){
  if(week>=c.week||completed(p,view,t)||matching(p,view)[t.id]||disposition(view,t))return;
- if(!confirm('Confirm this workout was actually completed? No exercise results will be invented.'))return;
+ if(!await SXIDialog.open({title:'Mark session completed?',message:'Confirm this workout was actually completed. No exercise results will be invented.',confirmLabel:'Mark complete'}))return;if(completed(p,view,t)||matching(p,view)[t.id]||disposition(view,t))return;
  db.trainingCompleted ||= [];db.trainingCompleted.push({planId:p.id,templateId:t.id,week,date:add(weekStart(view),days.indexOf(t.scheduledDay)),day:t.scheduledDay,name:t.name,type:t.type,manual:true});persist();safeRender();dialog.close();return;
  }if(['football-training','football-match','recovery'].includes(pick)){
  const label=pick==='football-training'?'Club Training':pick==='football-match'?'Match':'Rest';
@@ -298,9 +299,9 @@ document.addEventListener('click',e=>{
  if(action==='previous')viewedWeeks.set(p.id,Math.max(1,(viewedWeeks.get(p.id)??c.week)-1));
  if(action==='next')viewedWeeks.set(p.id,Math.min(c.weeks,(viewedWeeks.get(p.id)??c.week)+1));
  if(action==='current')viewedWeeks.delete(p.id);
- if(action==='unmatched'){if((viewedWeeks.get(p.id)??c.week)!==c.week){alert('Return to current week to assign runs.');return;}assign(p,c);}
+ if(action==='unmatched'){if((viewedWeeks.get(p.id)??c.week)!==c.week){SXIDialog.notify('Return to current week to assign runs.');return;}assign(p,c);}
  if(action==='edit-week'){window.sxiEditWeeklyPlan?.(p.id);}
- if(action==='import-fixtures'){if(typeof window.sxiImportPlannerFixtures!=='function'){alert('Fixture importer unavailable.');return;}window.sxiImportPlannerFixtures(p.id);return;}
+ if(action==='import-fixtures'){if(typeof window.sxiImportPlannerFixtures!=='function'){SXIDialog.notify('Fixture importer unavailable.');return;}window.sxiImportPlannerFixtures(p.id);return;}
  if(action==='add'){window.v8StartNew?.(p.id);const day=document.getElementById('v8Day');if(day){day.value=days[sxiSelectedDays.get(String(p.id)+':'+(viewedWeeks.get(p.id)??c.week))??Math.max(0,days.findIndex((_,i)=>add(weekStart({...c,week:viewedWeeks.get(p.id)??c.week}),i)===localDate(new Date())))];day.dispatchEvent(new Event('change',{bubbles:true}));window.v8TypeChanged?.();}}
  if(action==='rename')window.v81RenamePlan?.(p.id);
  if(action==='delete')window.v81DeletePlan?.(p.id);
